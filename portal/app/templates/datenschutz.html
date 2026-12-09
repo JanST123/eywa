@@ -5,10 +5,11 @@
   <h1 style="margin-top:0;">Datenschutzerklärung &amp; Transparenz (eywa.chat)</h1>
   <p class="muted">Uns ist maximale Ehrlichkeit wichtig, gerade weil es um die Kommunikation von Kindern geht.</p>
 
-  <h3>1. Wie deine Daten geschützt sind (und was auf dem Server liegt)</h3>
+  <h3>1. Verschlüsselung &amp; was auf unserem Server liegt</h3>
   <ul>
-    <li><strong>Transportverschlüsselung:</strong> Die Verbindung zwischen Element X und <code>eywa.chat</code> ist vollständig per HTTPS/TLS verschlüsselt. Zwischen unserer WhatsApp-Bridge und WhatsApp bleibt die WhatsApp-Ende-zu-Ende-Verschlüsselung aktiv.</li>
-    <li><strong>Speicherung auf dem Server:</strong> Um eine reibungslose Einrichtung ohne komplizierte Schlüssel-Verifizierung für Eltern zu ermöglichen, werden Nachrichten der internen WhatsApp-Bridge-Räume auf unserem Server (Standort Deutschland/EU) in einer isolierten PostgreSQL-Datenbank verarbeitet. Medienanhänge (Bilder/Sprachnachrichten) werden automatisch nach <strong>7 Tagen</strong> vom Server gelöscht.</li>
+    <li><strong>Ende-zu-Ende-verschlüsselte Speicherung (E2BE):</strong> Alle WhatsApp-Bridge-Räume auf <code>eywa.chat</code> sind standardmäßig mit <strong>Megolm (AES-256)</strong> verschlüsselt. Sowohl Textnachrichten in unserer PostgreSQL-Datenbank als auch hochgeladene Medienanhänge (Bilder, Sprachnachrichten, Videos) im Synapse-<code>media_store</code> liegen <strong>ausschließlich verschlüsselt</strong> auf der Festplatte.</li>
+    <li><strong>Keine Schlüssel-Speicherung auf der Bridge:</strong> Unsere WhatsApp-Bridge löscht verwendete Raumschlüssel sofort nach der Zustellung (<code>delete_keys</code>). Die Schlüssel zum Entschlüsseln vergangener Chats und Medien liegen nur auf dem Gerät des Kindes (Element X). Zusätzlich werden verschlüsselte Medienanhänge nach <strong>7 Tagen</strong> automatisch vom Server gelöscht.</li>
+    <li><strong>Flüchtige Verarbeitung im Arbeitsspeicher (RAM):</strong> Technisch bedingt entschlüsseln die WhatsApp-Bridge (zur Übersetzung zwischen WhatsApp und Matrix) sowie der Eywa-Schutzdienst (zur KI-Prüfung) neue Nachrichten für kurze Zeit ausschließlich im flüchtigen Arbeitsspeicher (RAM), ohne Klartext auf der Festplatte zu speichern.</li>
     <li><strong>Strikte Trennung zwischen Familien:</strong> Föderation nach außen sowie das Matrix-Benutzerverzeichnis sind komplett deaktiviert. Familie A kann Familie B weder suchen, sehen noch kontaktieren.</li>
   </ul>
 

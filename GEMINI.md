@@ -20,7 +20,7 @@
   - **Matrix Federation DISABLED** (`federation_domain_whitelist: []`) — external Matrix users cannot contact children.
   - **User Directory DISABLED** (`user_directory.enabled: false`) — Family A cannot search or discover Family B.
   - **Open Registration DISABLED** (`enable_registration: false`) — accounts are provisioned exclusively by `eywa-portal` via Synapse Admin API.
-  - **Internal Bridge Rooms Unencrypted (`encryption.default: false`)** — TLS transport encryption + WhatsApp E2EE remain active; internal rooms avoid E2EE key-loss/verification friction for non-technical parents. Media retention automatically purges cached media after 7 days.
+  - **End-to-Bridge Encryption (`encryption.default: true` + `delete_keys`):** All messages in Synapse PostgreSQL are Megolm-encrypted and all media attachments in Synapse `media_store` are AES-256-CTR-encrypted. The bridge discards session keys after delivery (`delete_outbound_on_ack`, `ratchet_on_decrypt`, `delete_fully_used_on_decrypt`), while `verification_levels` are set to `unverified` so Element X and `eywa-guardian` receive keys smoothly without friction. Media retention additionally purges encrypted media blobs after 7 days.
 
 ---
 

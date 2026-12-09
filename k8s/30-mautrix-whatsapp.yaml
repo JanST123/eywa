@@ -60,13 +60,32 @@ data:
       shared_secret: "__WHATSAPP_PROVISIONING_SECRET__"
       debug_endpoints: false
 
-    # Internal bridge rooms are unencrypted on our isolated homeserver for zero-friction onboarding
-    # (Transport HTTPS/TLS + WhatsApp E2EE remain fully active)
+    # End-to-Bridge Encryption (E2BE) + delete_keys:
+    # All messages in Synapse Postgres are Megolm-encrypted and all media attachments in
+    # Synapse media_store are AES-256-CTR-encrypted. Historical decryption keys remain
+    # solely on the child's Element X device (bridge forgets keys after delivery).
     encryption:
-      allow: false
-      default: false
+      allow: true
+      default: true
       require: false
+      allow_key_sharing: true
+      appservice: false
+      msc4190: false
+      self_sign: true
       pickle_key: "__WHATSAPP_PICKLE_KEY__"
+      delete_keys:
+        delete_outbound_on_ack: true
+        dont_store_outbound: true
+        ratchet_on_decrypt: true
+        delete_fully_used_on_decrypt: true
+        delete_prev_on_new_session: true
+        delete_on_device_delete: true
+        periodically_delete_expired: true
+        delete_outdated_inbound: true
+      verification_levels:
+        receive: unverified
+        send: unverified
+        share: unverified
 
     double_puppet:
       servers:
