@@ -55,3 +55,27 @@ spec:
                 name: eywa-portal
                 port:
                   number: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eywa-wa-media-ingress
+  namespace: eywa
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+  labels:
+    app.kubernetes.io/name: mautrix-whatsapp
+    app.kubernetes.io/part-of: eywa
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: wa-media.eywa.chat
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mautrix-whatsapp
+                port:
+                  number: 29318

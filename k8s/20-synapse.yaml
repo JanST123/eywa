@@ -31,7 +31,9 @@ data:
         cp_max: 15
 
     # Strict Tenant Isolation & Child Safety
-    federation_domain_whitelist: []
+    # Only allow outbound federation to our own internal WhatsApp direct_media endpoint
+    federation_domain_whitelist:
+      - "wa-media.eywa.chat"
     allow_public_rooms_over_federation: false
     allow_public_rooms_without_auth: false
     enable_registration: false

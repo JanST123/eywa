@@ -60,6 +60,14 @@ data:
       shared_secret: "__WHATSAPP_PROVISIONING_SECRET__"
       debug_endpoints: false
 
+    # Direct Media: serve WhatsApp media on-demand from WhatsApp CDN without bloating Synapse disk
+    direct_media:
+      enabled: true
+      server_name: "wa-media.eywa.chat"
+      well_known_response: "wa-media.eywa.chat:443"
+      allow_proxy: true
+      server_key: "__WHATSAPP_DIRECT_MEDIA_KEY__"
+
     # End-to-Bridge Encryption (E2BE) + delete_keys:
     # All messages in Synapse Postgres are Megolm-encrypted and all media attachments in
     # Synapse media_store are AES-256-CTR-encrypted. Historical decryption keys remain
@@ -157,6 +165,7 @@ spec:
                   "__WHATSAPP_HS_TOKEN__": os.environ["WHATSAPP_HS_TOKEN"],
                   "__WHATSAPP_PROVISIONING_SECRET__": os.environ["WHATSAPP_PROVISIONING_SECRET"],
                   "__WHATSAPP_PICKLE_KEY__": os.environ["WHATSAPP_PICKLE_KEY"],
+                  "__WHATSAPP_DIRECT_MEDIA_KEY__": os.environ["WHATSAPP_DIRECT_MEDIA_KEY"],
                   "__DOUBLE_PUPPET_AS_TOKEN__": os.environ["DOUBLE_PUPPET_AS_TOKEN"],
               }
               txt = pathlib.Path("/templates/config.yaml.tmpl").read_text()
