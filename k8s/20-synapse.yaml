@@ -57,6 +57,11 @@ data:
       - /data/whatsapp-registration.yaml
       - /data/doublepuppet-registration.yaml
 
+    # Enable MSC3202 for modern End-to-Bridge Encryption (E2BE)
+    experimental_features:
+      msc3202_device_masquerading: true
+      msc3202_transaction_extensions: true
+
     # Privacy & Noise reduction
     report_stats: false
     suppress_key_server_warning: true
@@ -90,6 +95,7 @@ data:
           regex: "^@whatsappbot:eywa\\.chat$"
     de.sorunome.msc2409.push_ephemeral: true
     receive_ephemeral: true
+    org.matrix.msc3202: true
 
   doublepuppet-registration.yaml.tmpl: |
     id: doublepuppet

@@ -69,7 +69,7 @@ data:
       default: true
       require: false
       allow_key_sharing: true
-      appservice: false
+      appservice: true
       msc4190: false
       self_sign: true
       pickle_key: "__WHATSAPP_PICKLE_KEY__"
