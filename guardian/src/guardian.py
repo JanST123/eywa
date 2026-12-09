@@ -225,6 +225,13 @@ class FamilyObserver:
                 bridge_network=info.bridge_network,
                 is_group_chat=info.is_group_chat,
             )
+            await self.bot_service.sync_room_to_pg(
+                family_id=self.family.family_id,
+                room_id=room_id,
+                display_name=info.display_name,
+                bridge_network=info.bridge_network,
+                is_group_chat=info.is_group_chat,
+            )
 
             if is_new and not is_very_first_boot:
                 await self.send_new_room_notification(info)
@@ -251,7 +258,7 @@ class FamilyObserver:
             f"• **Teilnehmerzahl:** {info.total_member_count}\n"
             f"• **Erkannte Kontakte:** {participants_preview}\n"
             f"• **Zeitpunkt:** {datetime.now(timezone.utc).strftime('%d.%m.%Y %H:%M UTC')}\n\n"
-            f"💡 *Tipp: Mit `!rooms` siehst du alle aktiven Chats, mit `!summary {info.display_name}` kannst du später eine anonymisierte Themen-Zusammenfassung abrufen.*"
+            f"💡 *Tipp: Falls das ein Familienmitglied oder vertrauter Kontakt ist, kannst du ihn im Dashboard auf eywa.chat oder mit `!trust {info.display_name}` als vertrauenswürdig markieren.*"
         )
         await self.bot_service.send_parent_message(self.family, msg)
 
@@ -274,6 +281,13 @@ class FamilyObserver:
                 room_id=room.room_id,
                 family_id=self.family.family_id,
                 child_user_id=self.family.child.user_id,
+                display_name=info.display_name,
+                bridge_network=info.bridge_network,
+                is_group_chat=info.is_group_chat,
+            )
+            await self.bot_service.sync_room_to_pg(
+                family_id=self.family.family_id,
+                room_id=room.room_id,
                 display_name=info.display_name,
                 bridge_network=info.bridge_network,
                 is_group_chat=info.is_group_chat,
@@ -337,6 +351,15 @@ class FamilyObserver:
         async with self._scan_locks[room_id]:
             buf = self.get_or_create_buffer(room_id)
             if buf.unscanned_count == 0 and not force:
+                return None
+
+            if not force and await self.bot_service.is_room_trusted(self.family.family_id, room_id):
+                logger.debug(
+                    "[%s] Raum %s ist als vertrauenswürdig markiert — überspringe automatischen Scan.",
+                    self.family.family_id,
+                    room_id,
+                )
+                buf.mark_scanned(clear_context=False)
                 return None
 
             cooldown_days = self.app_config.analysis.alert_cooldown_days
@@ -558,6 +581,7 @@ class MatrixGuardianService:
         self.data_dir.mkdir(parents=True, exist_ok=True)
 
         self.state = StateStore(self.data_dir / "guardian_state.db")
+        self.pg_pool = None
         self.bridge_detector = BridgeDetector(config.bridges)
         self.analyzer = GeminiSafetyAnalyzer(config.gemini)
 
@@ -591,6 +615,67 @@ class MatrixGuardianService:
         }
         self._bot_initial_sync_done = False
         self._stopping = False
+
+    async def sync_room_to_pg(
+        self,
+        family_id: str,
+        room_id: str,
+        display_name: str,
+        bridge_network: str,
+        is_group_chat: bool,
+    ) -> None:
+        """Upserts room metadata into PostgreSQL family_rooms so the web dashboard can display it."""
+        if not self.pg_pool:
+            return
+        try:
+            await self.pg_pool.execute(
+                """
+                INSERT INTO family_rooms (
+                    family_id, room_id, display_name, bridge_network, is_group_chat
+                )
+                VALUES ($1, $2, $3, $4, $5)
+                ON CONFLICT (family_id, room_id) DO UPDATE
+                SET display_name = EXCLUDED.display_name,
+                    bridge_network = EXCLUDED.bridge_network,
+                    is_group_chat = EXCLUDED.is_group_chat
+                """,
+                family_id,
+                room_id,
+                display_name,
+                bridge_network,
+                is_group_chat,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Konnte Raum %s nicht nach PostgreSQL syncen: %s", room_id, exc)
+
+    async def is_room_trusted(self, family_id: str, room_id: str) -> bool:
+        """Checks whether a room is marked as trusted (either in PostgreSQL or local SQLite)."""
+        if self.pg_pool:
+            try:
+                row = await self.pg_pool.fetchrow(
+                    "SELECT is_trusted FROM family_rooms WHERE family_id = $1 AND room_id = $2",
+                    family_id,
+                    room_id,
+                )
+                if row is not None:
+                    return bool(row["is_trusted"])
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("Fehler beim Lesen von family_rooms.is_trusted: %s", exc)
+        return await self.state.is_room_trusted(family_id, room_id)
+
+    async def set_room_trusted(self, family_id: str, room_id: str, trusted: bool) -> None:
+        """Marks or unmarks a room as trusted in both SQLite and PostgreSQL."""
+        await self.state.set_room_trusted(family_id, room_id, trusted)
+        if self.pg_pool:
+            try:
+                await self.pg_pool.execute(
+                    "UPDATE family_rooms SET is_trusted = $1 WHERE family_id = $2 AND room_id = $3",
+                    trusted,
+                    family_id,
+                    room_id,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("Fehler beim Aktualisieren von family_rooms.is_trusted: %s", exc)
 
     async def authenticate_client(
         self,
@@ -747,6 +832,10 @@ class MatrixGuardianService:
             await self._handle_cmd_summary(observer, args)
         elif cmd == "!scan":
             await self._handle_cmd_scan(observer, args)
+        elif cmd == "!trust":
+            await self._handle_cmd_trust(observer, args, trusted=True)
+        elif cmd == "!untrust":
+            await self._handle_cmd_trust(observer, args, trusted=False)
         elif cmd == "!verify":
             await self._handle_cmd_verify(observer, args)
         elif cmd == "!importkeys":
@@ -765,6 +854,7 @@ class MatrixGuardianService:
             f"• `!rooms` — Listet alle bekannten WhatsApp-/Bridge-Kontakte und Gruppenchats mit Nummer (`#1`, `#2`, ...) auf.\n"
             f"• `!summary <#Nr oder Name> [Anzahl]` — Erstellt eine **anonymisierte KI-Zusammenfassung** der besprochenen Themen einer Gruppe (z. B. `!summary #1` oder `!summary Klasse 6b 50`).\n"
             f"• `!scan <#Nr oder Name>` — Prüft sofort die aktuell im RAM-Puffer liegenden Nachrichten eines Raums auf Gefahren.\n"
+            f"• `!trust <#Nr oder Name>` / `!untrust <#Nr oder Name>` — Markiert vertraute Chats (z. B. Familie) als vertrauenswürdig (keine automatischen Warnungen).\n"
             f"• `!verify [cancel]` — Bestätigt (oder bricht ab) eine laufende Emoji-Geräte-Verifizierung mit dem Element-Client des Kindes.\n"
             f"• `!importkeys <Passwort> [Dateiname]` — Importiert eine aus Element exportierte E2EE-Schlüsseldatei (`/data/element-keys.txt`), um auch alle historischen Nachrichten vor Installation des Guardians zu entschlüsseln.\n"
             f"• `!status` — Zeigt Verbindungs-, E2EE- und KI-Status an.\n"
@@ -789,8 +879,13 @@ class MatrixGuardianService:
             buf = observer.buffers.get(r.room_id)
             buffered = buf.total_buffered if buf else 0
             unscanned = buf.unscanned_count if buf else 0
+            trusted_badge = (
+                " · 💚 **Vertrauenswürdig**"
+                if await self.is_room_trusted(observer.family.family_id, r.room_id)
+                else ""
+            )
             lines.append(
-                f"**#{idx}** — **{r.display_name}** ({r.bridge_network} {icon})\n"
+                f"**#{idx}** — **{r.display_name}** ({r.bridge_network} {icon}{trusted_badge})\n"
                 f"   *Im RAM-Puffer: {buffered} Nachr. ({unscanned} neu)*"
             )
 
@@ -943,6 +1038,37 @@ class MatrixGuardianService:
                 observer.family,
                 f"✅ **Keine Auffälligkeiten in {target.display_name} erkannt.**\n"
                 f"*(Schweregrad: {result.severity}, geprüfte Nachrichten im Kontext: {buf.total_buffered})*",
+            )
+
+    async def _handle_cmd_trust(self, observer: FamilyObserver, args: List[str], trusted: bool) -> None:
+        if not args:
+            cmd_name = "!trust" if trusted else "!untrust"
+            await self.send_parent_message(
+                observer.family,
+                f"⚠️ Bitte gib die Raum-Nummer oder den Namen an, z. B. `{cmd_name} #1` oder `{cmd_name} Mama`.",
+            )
+            return
+
+        room_query = " ".join(args)
+        target = await self._resolve_room_by_arg(observer, room_query)
+        if not target:
+            await self.send_parent_message(
+                observer.family,
+                f"❌ Raum `{room_query}` nicht gefunden. Nutze `!rooms` für eine Liste.",
+            )
+            return
+
+        await self.set_room_trusted(observer.family.family_id, target.room_id, trusted)
+        if trusted:
+            await self.send_parent_message(
+                observer.family,
+                f"💚 **{target.display_name}** ist jetzt als **vertrauenswürdig** markiert.\n"
+                f"Für diesen Chat werden ab sofort keine automatischen KI-Warnungen mehr gesendet (jederzeit wieder aktivierbar mit `!untrust {target.display_name}` oder im Dashboard).",
+            )
+        else:
+            await self.send_parent_message(
+                observer.family,
+                f"🛡️ **{target.display_name}** wird ab sofort wieder normal durch die KI geschützt.",
             )
 
     async def _handle_cmd_verify(self, observer: FamilyObserver, args: List[str]) -> None:

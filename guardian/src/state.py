@@ -164,6 +164,13 @@ class StateStore:
             )
             await db.commit()
 
+    async def set_room_trusted(self, family_id: str, room_id: str, trusted: bool) -> None:
+        await self.set_kv(f"trusted_room:{family_id}:{room_id}", "1" if trusted else "0")
+
+    async def is_room_trusted(self, family_id: str, room_id: str) -> bool:
+        val = await self.get_kv(f"trusted_room:{family_id}:{room_id}")
+        return val == "1"
+
     async def set_room_alert_timestamp(
         self,
         family_id: str,

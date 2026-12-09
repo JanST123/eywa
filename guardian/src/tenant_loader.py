@@ -10,6 +10,7 @@ import os
 import secrets
 from typing import Dict, List, Optional
 
+from aiohttp import web
 import asyncpg
 import httpx
 
@@ -48,6 +49,17 @@ CREATE TABLE IF NOT EXISTS families (
 CREATE TABLE IF NOT EXISTS guardian_bot_state (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS family_rooms (
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+    room_id TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    bridge_network TEXT NOT NULL DEFAULT 'WhatsApp',
+    is_group_chat BOOLEAN NOT NULL DEFAULT FALSE,
+    is_trusted BOOLEAN NOT NULL DEFAULT FALSE,
+    first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (family_id, room_id)
 );
 """
 
@@ -301,7 +313,13 @@ class MultiTenantGuardianRunner:
         )
 
         self.service = MatrixGuardianService(app_cfg)
+        self.service.pg_pool = self.pool
         await self.service.state.initialize()
+
+        # Start lightweight internal HTTP API (port 8081) for eywa-portal dashboard summaries
+        internal_secret = os.environ.get("GUARDIAN_INTERNAL_SECRET", "")
+        internal_port = int(os.environ.get("GUARDIAN_INTERNAL_PORT", "8081"))
+        web_runner = await self._start_internal_api(internal_port, internal_secret)
 
         bot_task = asyncio.create_task(self.service._run_bot_loop(), name="guardian_bot_loop")
         timer_task = asyncio.create_task(self.service._periodic_timer_loop(), name="periodic_timer_loop")
@@ -313,7 +331,91 @@ class MultiTenantGuardianRunner:
                 name=f"observer_{fam_id}",
             )
 
-        await asyncio.gather(bot_task, timer_task, tenant_task)
+        try:
+            await asyncio.gather(bot_task, timer_task, tenant_task)
+        finally:
+            await web_runner.cleanup()
+
+    async def _start_internal_api(self, port: int, shared_secret: str) -> web.AppRunner:
+        """Exposes ClusterIP-only internal endpoints for eywa-portal (on-demand group summaries)."""
+
+        def _authorized(request: web.Request) -> bool:
+            if not shared_secret:
+                return True
+            auth = request.headers.get("Authorization", "")
+            return hmac.compare_digest(auth, f"Bearer {shared_secret}")
+
+        async def handle_health(_: web.Request) -> web.Response:
+            return web.json_response({"status": "ok"})
+
+        async def handle_summary(request: web.Request) -> web.Response:
+            if not _authorized(request):
+                return web.json_response({"error": "Unauthorized"}, status=401)
+            if not self.service:
+                return web.json_response({"error": "Service not ready"}, status=503)
+
+            body = await request.json()
+            family_id = body.get("family_id", "")
+            room_id = body.get("room_id", "")
+            limit = max(5, min(100, int(body.get("limit", 40))))
+
+            observer = self.service.observers.get(family_id)
+            if not observer:
+                return web.json_response({"error": "Familie aktuell nicht aktiv im Guardian."}, status=404)
+
+            room = observer.client.rooms.get(room_id)
+            group_name = (room.display_name or room.name) if room else room_id
+
+            transcript, count, undecrypted = await observer.fetch_recent_room_messages_anonymized(
+                room_id=room_id,
+                limit=limit,
+            )
+            if not transcript or count == 0:
+                return web.json_response(
+                    {
+                        "ok": False,
+                        "error": (
+                            f"Für diese Gruppe liegen aktuell noch keine entschlüsselten Nachrichten im Puffer vor "
+                            f"({undecrypted} ältere verschlüsselte Nachrichten ohne lokalen Schlüssel)."
+                            if undecrypted > 0
+                            else "Für diese Gruppe liegen aktuell noch keine Nachrichten im Puffer vor."
+                        ),
+                    },
+                    status=200,
+                )
+
+            try:
+                summary = await self.service.analyzer.summarize_group_chat(
+                    anonymized_transcript=transcript,
+                    group_name=group_name,
+                    child_age=observer.family.child_age,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.error("Fehler bei interner Gruppen-Zusammenfassung: %s", exc)
+                return web.json_response({"ok": False, "error": f"KI-Fehler: {exc}"}, status=500)
+
+            return web.json_response(
+                {
+                    "ok": True,
+                    "group_name": group_name,
+                    "message_count": count,
+                    "main_topics_de": summary.main_topics_de,
+                    "overall_mood_de": summary.overall_mood_de,
+                    "summary_text_de": summary.summary_text_de,
+                    "any_safety_concerns": summary.any_safety_concerns,
+                    "safety_note_de": summary.safety_note_de,
+                }
+            )
+
+        app = web.Application()
+        app.router.add_get("/health", handle_health)
+        app.router.add_post("/internal/summary", handle_summary)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "0.0.0.0", port)
+        await site.start()
+        logger.info("Interne Guardian-API gestartet auf Port %d.", port)
+        return runner
 
     async def stop(self) -> None:
         self._stopping = True

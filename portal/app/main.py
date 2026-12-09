@@ -40,6 +40,9 @@ WHATSAPP_BRIDGE_URL = os.environ.get(
     "WHATSAPP_BRIDGE_URL", "http://mautrix-whatsapp.eywa.svc.cluster.local:29318"
 ).rstrip("/")
 WHATSAPP_PROVISIONING_SECRET = os.environ.get("WHATSAPP_PROVISIONING_SECRET", "")
+GUARDIAN_INTERNAL_URL = os.environ.get(
+    "GUARDIAN_INTERNAL_URL", "http://eywa-guardian.eywa.svc.cluster.local:8081"
+).rstrip("/")
 SESSION_SECRET = os.environ.get("PORTAL_SESSION_SECRET", secrets.token_hex(32))
 INVITE_CODES = {
     code.strip().upper()
@@ -73,6 +76,16 @@ ALTER TABLE families ADD COLUMN IF NOT EXISTS feedback_opt_in BOOLEAN NOT NULL D
 CREATE TABLE IF NOT EXISTS portal_state (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS family_rooms (
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+    room_id TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    bridge_network TEXT NOT NULL DEFAULT 'WhatsApp',
+    is_group_chat BOOLEAN NOT NULL DEFAULT FALSE,
+    is_trusted BOOLEAN NOT NULL DEFAULT FALSE,
+    first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (family_id, room_id)
 );
 """
 
@@ -451,6 +464,7 @@ async def logout():
 async def dashboard(request: Request):
     family = await get_current_family(request)
     onboarding_pws = None
+    rooms = []
     if not family and DEV_PREVIEW:
         family = {
             "id": "fam_preview",
@@ -462,6 +476,11 @@ async def dashboard(request: Request):
             "whatsapp_connected": False,
         }
         onboarding_pws = {"parent_pw": "DemoEltern123!", "child_pw": "DemoKind456!"}
+        rooms = [
+            {"room_id": "!demo1", "display_name": "Mama", "bridge_network": "WhatsApp", "is_group_chat": False, "is_trusted": True},
+            {"room_id": "!demo2", "display_name": "Klasse 6b", "bridge_network": "WhatsApp", "is_group_chat": True, "is_trusted": False},
+            {"room_id": "!demo3", "display_name": "Ballett Di 16:00", "bridge_network": "WhatsApp", "is_group_chat": True, "is_trusted": False},
+        ]
     elif not family:
         return RedirectResponse(url="/login", status_code=303)
     else:
@@ -471,6 +490,17 @@ async def dashboard(request: Request):
                 onboarding_pws = serializer.loads(pw_cookie, max_age=60 * 30)
             except BadSignature:
                 onboarding_pws = None
+        if db_pool:
+            rows = await db_pool.fetch(
+                """
+                SELECT room_id, display_name, bridge_network, is_group_chat, is_trusted
+                FROM family_rooms
+                WHERE family_id = $1
+                ORDER BY is_trusted ASC, is_group_chat DESC, display_name ASC
+                """,
+                family["id"],
+            )
+            rooms = [dict(r) for r in rows]
 
     return templates.TemplateResponse(
         request=request,
@@ -479,8 +509,80 @@ async def dashboard(request: Request):
             "family": family,
             "domain": MATRIX_DOMAIN,
             "onboarding_pws": onboarding_pws,
+            "rooms": rooms,
         },
     )
+
+
+@app.post("/api/rooms/trust")
+async def api_toggle_room_trust(request: Request) -> JSONResponse:
+    """Marks or unmarks a room as trusted strictly for the logged-in family."""
+    family = await get_current_family(request)
+    if not family or not db_pool:
+        raise HTTPException(status_code=401, detail="Nicht angemeldet.")
+
+    body = await request.json()
+    room_id = body.get("room_id", "")
+    is_trusted = bool(body.get("is_trusted", False))
+    if not room_id:
+        raise HTTPException(status_code=400, detail="room_id fehlt.")
+
+    await db_pool.execute(
+        """
+        UPDATE family_rooms
+        SET is_trusted = $1
+        WHERE family_id = $2 AND room_id = $3
+        """,
+        is_trusted,
+        family["id"],
+        room_id,
+    )
+    return JSONResponse(content={"ok": True, "room_id": room_id, "is_trusted": is_trusted})
+
+
+@app.post("/api/rooms/summary")
+async def api_room_summary(request: Request) -> JSONResponse:
+    """Requests an anonymized group summary from eywa-guardian for a group belonging to this family."""
+    family = await get_current_family(request)
+    if not family or not db_pool:
+        raise HTTPException(status_code=401, detail="Nicht angemeldet.")
+
+    body = await request.json()
+    room_id = body.get("room_id", "")
+    if not room_id:
+        raise HTTPException(status_code=400, detail="room_id fehlt.")
+
+    # Strict tenant isolation & privacy check: only allow group chats belonging to this family!
+    room_row = await db_pool.fetchrow(
+        "SELECT display_name, is_group_chat FROM family_rooms WHERE family_id = $1 AND room_id = $2",
+        family["id"],
+        room_id,
+    )
+    if not room_row:
+        raise HTTPException(status_code=404, detail="Raum nicht gefunden.")
+    if not room_row["is_group_chat"]:
+        return JSONResponse(
+            status_code=200,
+            content={
+                "ok": False,
+                "error": "Privatsphäre-Schutz: Zusammenfassungen sind nur für Gruppenchats freigeschaltet, nicht für 1:1 Direktchats.",
+            },
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            resp = await client.post(
+                f"{GUARDIAN_INTERNAL_URL}/internal/summary",
+                headers={"Authorization": f"Bearer {SESSION_SECRET}"},
+                json={"family_id": family["id"], "room_id": room_id, "limit": 40},
+            )
+            return JSONResponse(status_code=resp.status_code, content=resp.json())
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Fehler beim Abrufen der Gruppen-Zusammenfassung vom Guardian: %s", exc)
+        return JSONResponse(
+            status_code=200,
+            content={"ok": False, "error": "Der Guardian-Dienst antwortet gerade nicht. Bitte versuche es gleich erneut."},
+        )
 
 
 @app.post("/api/whatsapp/qr/start")

@@ -89,6 +89,50 @@
   </div>
 </div>
 
+<div class="card" style="margin-bottom:1.5rem;">
+  <h2 style="margin-top:0;">3. Bekannte Chats &amp; Vertrauenswürdige Kontakte</h2>
+  <p class="muted" style="margin-top:0;">
+    Hier siehst du alle erkannten WhatsApp-Kontakte &amp; Gruppen von <strong>{{ family.child_name }}</strong> (ohne Nachrichteninhalte).
+    Markiere vertraute Familienmitglieder (z. B. Mama, Papa, Oma) als <strong>vertrauenswürdig</strong>, damit keine unnötigen Warnungen ausgelöst werden — oder rufe bei Gruppen eine <strong>anonymisierte Themen-Zusammenfassung</strong> ab.
+  </p>
+
+  {% if rooms %}
+    <div style="display:flex; flex-direction:column; gap:0.75rem;">
+      {% for r in rooms %}
+        <div class="room-row" style="border:2px solid var(--ink); border-radius:12px; padding:0.85rem 1rem; background:{% if r.is_trusted %}#ecfdf5{% else %}#ffffff{% endif %};">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+            <div>
+              <strong>{% if r.is_group_chat %}👥{% else %}💬{% endif %} {{ r.display_name }}</strong>
+              <span class="muted" style="font-size:0.86rem; margin-left:0.4rem;">
+                ({{ r.bridge_network }} {% if r.is_group_chat %}Gruppe{% else %}Direktchat{% endif %})
+              </span>
+            </div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              {% if r.is_group_chat %}
+                <button type="button" class="btn btn-secondary" style="font-size:0.85rem; padding:0.42rem 0.8rem;"
+                  data-room-id="{{ r.room_id }}" onclick="loadGroupSummary(this)">
+                  📊 Zusammenfassung
+                </button>
+              {% endif %}
+              <button type="button" class="btn {% if r.is_trusted %}btn-primary{% else %}btn-outline{% endif %}"
+                style="font-size:0.85rem; padding:0.42rem 0.85rem; {% if r.is_trusted %}background:#86efac;{% endif %}"
+                data-room-id="{{ r.room_id }}" data-trusted="{{ 'true' if r.is_trusted else 'false' }}"
+                onclick="toggleRoomTrust(this)">
+                {% if r.is_trusted %}💚 Vertrauenswürdig{% else %}🛡️ Schutz aktiv{% endif %}
+              </button>
+            </div>
+          </div>
+          <div class="summary-box" style="display:none; margin-top:0.85rem; padding:0.85rem; border-radius:10px; background:var(--orange-soft); border:1.5px solid var(--ink); font-size:0.93rem;"></div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-info" style="margin-bottom:0;">
+      ℹ️ Noch keine WhatsApp-Chats synchronisiert. Sobald WhatsApp oben per QR-Code verbunden ist, erscheinen hier automatisch alle erkannten Kontakte und Gruppen (Seite nach ~15 Sekunden kurz neu laden).
+    </div>
+  {% endif %}
+</div>
+
 <div class="card" style="border-color:#fecaca;">
   <h3 style="margin-top:0; color:var(--danger);">Konto &amp; Daten löschen</h3>
   <p class="muted">
@@ -101,6 +145,75 @@
 
 <script>
 let qrActive = false;
+
+async function toggleRoomTrust(btn) {
+  const roomId = btn.dataset.roomId;
+  const nextTrusted = btn.dataset.trusted !== "true";
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/rooms/trust", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ room_id: roomId, is_trusted: nextTrusted }),
+    });
+    if (!res.ok) throw new Error("Konnte Status nicht speichern.");
+    btn.dataset.trusted = nextTrusted ? "true" : "false";
+    const row = btn.closest(".room-row");
+    if (nextTrusted) {
+      btn.textContent = "💚 Vertrauenswürdig";
+      btn.className = "btn btn-primary";
+      btn.style.background = "#86efac";
+      if (row) row.style.background = "#ecfdf5";
+    } else {
+      btn.textContent = "🛡️ Schutz aktiv";
+      btn.className = "btn btn-outline";
+      btn.style.background = "";
+      if (row) row.style.background = "#ffffff";
+    }
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadGroupSummary(btn) {
+  const roomId = btn.dataset.roomId;
+  const row = btn.closest(".room-row");
+  const box = row ? row.querySelector(".summary-box") : null;
+  if (!box) return;
+
+  btn.disabled = true;
+  box.style.display = "block";
+  box.innerHTML = "⏳ Erstelle anonymisierte KI-Zusammenfassung...";
+  try {
+    const res = await fetch("/api/rooms/summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ room_id: roomId }),
+    });
+    const data = await safeParseJson(res);
+    if (!data.ok) {
+      box.innerHTML = "ℹ️ " + (data.error || "Keine Zusammenfassung verfügbar.");
+      return;
+    }
+    const topics = (data.main_topics_de || []).map(t => `<li>${t}</li>`).join("");
+    const safety = data.any_safety_concerns && data.safety_note_de
+      ? `<div style="margin-top:0.6rem; padding:0.55rem; background:#ffe4e6; border-radius:8px;">⚠️ <strong>Sicherheitshinweis:</strong> ${data.safety_note_de}</div>`
+      : "";
+    box.innerHTML = `
+      <strong>📊 Anonymisierte Zusammenfassung</strong> <span class="muted">(${data.message_count} Nachrichten)</span>
+      <ul style="margin:0.45rem 0 0.55rem 1.2rem; padding:0;">${topics}</ul>
+      <div><strong>Stimmung:</strong> ${data.overall_mood_de}</div>
+      <div style="margin-top:0.4rem;">${data.summary_text_de}</div>
+      ${safety}
+    `;
+  } catch (err) {
+    box.innerHTML = "❌ Fehler beim Laden der Zusammenfassung.";
+  } finally {
+    btn.disabled = false;
+  }
+}
 
 async function safeParseJson(res) {
   const ct = (res.headers.get("content-type") || "").toLowerCase();
