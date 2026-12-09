@@ -1,0 +1,241 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: synapse-config-templates
+  namespace: eywa
+data:
+  homeserver.yaml.tmpl: |
+    server_name: "eywa.chat"
+    public_baseurl: "https://matrix.eywa.chat/"
+    pid_file: /data/homeserver.pid
+
+    listeners:
+      - port: 8008
+        tls: false
+        type: http
+        x_forwarded: true
+        bind_addresses: ['0.0.0.0']
+        resources:
+          - names: [client]
+            compress: false
+
+    database:
+      name: psycopg2
+      args:
+        user: synapse
+        password: "__SYNAPSE_DB_PASSWORD__"
+        database: synapse
+        host: postgres.eywa.svc.cluster.local
+        port: 5432
+        cp_min: 5
+        cp_max: 15
+
+    # Strict Tenant Isolation & Child Safety
+    federation_domain_whitelist: []
+    allow_public_rooms_over_federation: false
+    allow_public_rooms_without_auth: false
+    enable_registration: false
+    registration_shared_secret: "__SYNAPSE_REGISTRATION_SHARED_SECRET__"
+    macaroon_secret_key: "__SYNAPSE_MACAROON_SECRET_KEY__"
+    form_secret: "__SYNAPSE_FORM_SECRET__"
+    signing_key_path: "/data/eywa.chat.signing.key"
+
+    # Prevent Family A from discovering Family B
+    user_directory:
+      enabled: false
+      search_all_users: false
+
+    # Auto-purge uploaded media attachments after 7 days (privacy & storage hygiene)
+    media_store_path: /data/media_store
+    max_upload_size: 50M
+    media_retention:
+      local_media_lifetime: 7d
+      remote_media_lifetime: 7d
+
+    # Appservices: mautrix-whatsapp + double-puppeting
+    app_service_config_files:
+      - /data/whatsapp-registration.yaml
+      - /data/doublepuppet-registration.yaml
+
+    # Privacy & Noise reduction
+    report_stats: false
+    suppress_key_server_warning: true
+    enable_metrics: false
+    trusted_key_servers: []
+
+    # Rate limiting (generous enough for bridge backfill, safe against abuse)
+    rc_message:
+      per_second: 10
+      burst_count: 50
+    rc_login:
+      address:
+        per_second: 0.5
+        burst_count: 10
+      account:
+        per_second: 0.5
+        burst_count: 10
+
+  whatsapp-registration.yaml.tmpl: |
+    id: whatsapp
+    url: http://mautrix-whatsapp.eywa.svc.cluster.local:29318
+    as_token: "__WHATSAPP_AS_TOKEN__"
+    hs_token: "__WHATSAPP_HS_TOKEN__"
+    sender_localpart: whatsappbot
+    rate_limited: false
+    namespaces:
+      users:
+        - exclusive: true
+          regex: "^@whatsapp_.*:eywa\\.chat$"
+        - exclusive: true
+          regex: "^@whatsappbot:eywa\\.chat$"
+    de.sorunome.msc2409.push_ephemeral: true
+    receive_ephemeral: true
+
+  doublepuppet-registration.yaml.tmpl: |
+    id: doublepuppet
+    url: null
+    as_token: "__DOUBLE_PUPPET_AS_TOKEN__"
+    hs_token: "__DOUBLE_PUPPET_HS_TOKEN__"
+    sender_localpart: doublepuppet
+    rate_limited: false
+    namespaces:
+      users:
+        - exclusive: false
+          regex: "^@.*:eywa\\.chat$"
+    de.sorunome.msc2409.push_ephemeral: false
+    receive_ephemeral: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: synapse-data
+  namespace: eywa
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: matrix-synapse
+  namespace: eywa
+  labels:
+    app.kubernetes.io/name: matrix-synapse
+    app.kubernetes.io/part-of: eywa
+spec:
+  ports:
+    - name: http
+      port: 8008
+      targetPort: 8008
+  selector:
+    app.kubernetes.io/name: matrix-synapse
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: matrix-synapse
+  namespace: eywa
+  labels:
+    app.kubernetes.io/name: matrix-synapse
+    app.kubernetes.io/part-of: eywa
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: matrix-synapse
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: matrix-synapse
+        app.kubernetes.io/part-of: eywa
+    spec:
+      initContainers:
+        - name: render-config
+          image: ghcr.io/element-hq/synapse:v1.164.2
+          command:
+            - python3
+            - -c
+            - |
+              import os, pathlib, subprocess
+              repl = {
+                  "__SYNAPSE_DB_PASSWORD__": os.environ["SYNAPSE_DB_PASSWORD"],
+                  "__SYNAPSE_REGISTRATION_SHARED_SECRET__": os.environ["SYNAPSE_REGISTRATION_SHARED_SECRET"],
+                  "__SYNAPSE_MACAROON_SECRET_KEY__": os.environ["SYNAPSE_MACAROON_SECRET_KEY"],
+                  "__SYNAPSE_FORM_SECRET__": os.environ["SYNAPSE_FORM_SECRET"],
+                  "__WHATSAPP_AS_TOKEN__": os.environ["WHATSAPP_AS_TOKEN"],
+                  "__WHATSAPP_HS_TOKEN__": os.environ["WHATSAPP_HS_TOKEN"],
+                  "__DOUBLE_PUPPET_AS_TOKEN__": os.environ["DOUBLE_PUPPET_AS_TOKEN"],
+                  "__DOUBLE_PUPPET_HS_TOKEN__": os.environ["DOUBLE_PUPPET_HS_TOKEN"],
+              }
+              for name in ("homeserver.yaml", "whatsapp-registration.yaml", "doublepuppet-registration.yaml"):
+                  txt = pathlib.Path(f"/templates/{name}.tmpl").read_text()
+                  for k, v in repl.items():
+                      txt = txt.replace(k, v)
+                  out = pathlib.Path(f"/data/{name}")
+                  out.write_text(txt)
+                  os.chmod(out, 0o640)
+              os.makedirs("/data/media_store", exist_ok=True)
+              signing_key = pathlib.Path("/data/eywa.chat.signing.key")
+              if not signing_key.exists():
+                  subprocess.run([
+                      "python3", "-m", "synapse.app.homeserver",
+                      "--config-path", "/data/homeserver.yaml",
+                      "--generate-keys"
+                  ], check=True)
+              # Ensure Synapse user (uid 991) owns /data
+              for p in pathlib.Path("/data").rglob("*"):
+                  try:
+                      os.chown(p, 991, 991)
+                  except OSError:
+                      pass
+              os.chown("/data", 991, 991)
+          envFrom:
+            - secretRef:
+                name: eywa-secrets
+          volumeMounts:
+            - name: synapse-data
+              mountPath: /data
+            - name: templates
+              mountPath: /templates
+      containers:
+        - name: synapse
+          image: ghcr.io/element-hq/synapse:v1.164.2
+          ports:
+            - containerPort: 8008
+              name: http
+          env:
+            - name: SYNAPSE_CONFIG_PATH
+              value: /data/homeserver.yaml
+          volumeMounts:
+            - name: synapse-data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+      volumes:
+        - name: synapse-data
+          persistentVolumeClaim:
+            claimName: synapse-data
+        - name: templates
+          configMap:
+            name: synapse-config-templates

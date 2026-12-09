@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Datenschutzerklärung — eywa.chat{% endblock %}
+{% block content %}
+<div class="card">
+  <h1 style="margin-top:0;">Datenschutzerklärung &amp; Transparenz (eywa.chat)</h1>
+  <p class="muted">Uns ist maximale Ehrlichkeit wichtig, gerade weil es um die Kommunikation von Kindern geht.</p>
+
+  <h3>1. Wie deine Daten geschützt sind (und was auf dem Server liegt)</h3>
+  <ul>
+    <li><strong>Transportverschlüsselung:</strong> Die Verbindung zwischen Element X und <code>eywa.chat</code> ist vollständig per HTTPS/TLS verschlüsselt. Zwischen unserer WhatsApp-Bridge und WhatsApp bleibt die WhatsApp-Ende-zu-Ende-Verschlüsselung aktiv.</li>
+    <li><strong>Speicherung auf dem Server:</strong> Um eine reibungslose Einrichtung ohne komplizierte Schlüssel-Verifizierung für Eltern zu ermöglichen, werden Nachrichten der internen WhatsApp-Bridge-Räume auf unserem Server (Standort Deutschland/EU) in einer isolierten PostgreSQL-Datenbank verarbeitet. Medienanhänge (Bilder/Sprachnachrichten) werden automatisch nach <strong>7 Tagen</strong> vom Server gelöscht.</li>
+    <li><strong>Strikte Trennung zwischen Familien:</strong> Föderation nach außen sowie das Matrix-Benutzerverzeichnis sind komplett deaktiviert. Familie A kann Familie B weder suchen, sehen noch kontaktieren.</li>
+  </ul>
+
+  <h3>2. KI-Sicherheitsprüfung (Google Gemini API)</h3>
+  <ul>
+    <li>Nachrichten werden vom Schutz-Dienst ausschließlich flüchtig im Arbeitsspeicher (RAM) gepuffert.</li>
+    <li>Vor jedem KI-Aufruf werden echte Namen und Telefonnummern lokal durch neutrale Platzhalter (<code>Kind</code>, <code>Teilnehmer_1</code>, ...) ersetzt.</li>
+    <li>Jeder Aufruf an die Google Gemini API erfolgt zwingend mit <code>store=False</code> (Opt-out aus der serverseitigen Interaktionsspeicherung).</li>
+  </ul>
+
+  <h3>3. Self-Hosting für 100 % Eigenkontrolle</h3>
+  <p class="muted">
+    Wenn du nicht möchtest, dass Nachrichten über unseren Server laufen, kannst du den gesamten Open-Source-Stack selbst auf deinem eigenen Server betreiben:
+    <a href="https://github.com/JanST123/eywa" target="_blank" rel="noopener">github.com/JanST123/eywa</a>.
+  </p>
+
+  <h3>4. Löschung</h3>
+  <p class="muted">Du kannst dein Familien-Konto und die WhatsApp-Verbindung jederzeit mit einem Klick im Dashboard löschen.</p>
+</div>
+{% endblock %}

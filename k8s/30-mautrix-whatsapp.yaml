@@ -1,0 +1,178 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: whatsapp-config-template
+  namespace: eywa
+data:
+  config.yaml.tmpl: |
+    network:
+      displayname_template: "{{or .BusinessName .PushName .JID}}"
+      os_name: "Eywa Safe Messenger"
+      browser_name: "Chrome"
+      call_start_notices: true
+      identity_change_notices: false
+
+    bridge:
+      command_prefix: "!wa"
+      personal_filtering_spaces: false
+      relay:
+        enabled: false
+      permissions:
+        "*": relay
+        "eywa.chat": user
+        "@eywa-admin:eywa.chat": admin
+
+    database:
+      type: postgres
+      uri: "postgres://whatsapp:__WHATSAPP_DB_PASSWORD__@postgres.eywa.svc.cluster.local:5432/mautrix_whatsapp?sslmode=disable"
+      max_open_conns: 10
+      max_idle_conns: 2
+
+    homeserver:
+      address: "http://matrix-synapse.eywa.svc.cluster.local:8008"
+      domain: "eywa.chat"
+      software: standard
+      async_media: true
+
+    appservice:
+      address: "http://mautrix-whatsapp.eywa.svc.cluster.local:29318"
+      hostname: "0.0.0.0"
+      port: 29318
+      id: whatsapp
+      bot:
+        username: whatsappbot
+        displayname: "WhatsApp Bridge"
+      as_token: "__WHATSAPP_AS_TOKEN__"
+      hs_token: "__WHATSAPP_HS_TOKEN__"
+      username_template: "whatsapp_{{.}}"
+      ephemeral_events: true
+
+    matrix:
+      message_status_events: false
+      delivery_receipts: false
+      message_error_notices: true
+      sync_direct_chat_list: true
+      federate_rooms: false
+
+    # Provisioning API enabled so eywa.chat web portal can render the live WhatsApp QR code
+    provisioning:
+      prefix: /_matrix/provision
+      shared_secret: "__WHATSAPP_PROVISIONING_SECRET__"
+      debug_endpoints: false
+
+    # Internal bridge rooms are unencrypted on our isolated homeserver for zero-friction onboarding
+    # (Transport HTTPS/TLS + WhatsApp E2EE remain fully active)
+    encryption:
+      allow: false
+      default: false
+      require: false
+      pickle_key: "__WHATSAPP_PICKLE_KEY__"
+
+    double_puppet:
+      servers:
+        eywa.chat: "http://matrix-synapse.eywa.svc.cluster.local:8008"
+      allow_discovery: false
+      secrets:
+        eywa.chat: "as_token:__DOUBLE_PUPPET_AS_TOKEN__"
+
+    backfill:
+      enabled: true
+      max_initial_messages: 30
+      max_catchup_messages: 100
+      unread_hours_threshold: 720
+
+    logging:
+      min_level: info
+      writers:
+        - type: stdout
+          format: pretty-colored
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mautrix-whatsapp
+  namespace: eywa
+  labels:
+    app.kubernetes.io/name: mautrix-whatsapp
+    app.kubernetes.io/part-of: eywa
+spec:
+  ports:
+    - name: http
+      port: 29318
+      targetPort: 29318
+  selector:
+    app.kubernetes.io/name: mautrix-whatsapp
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mautrix-whatsapp
+  namespace: eywa
+  labels:
+    app.kubernetes.io/name: mautrix-whatsapp
+    app.kubernetes.io/part-of: eywa
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mautrix-whatsapp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mautrix-whatsapp
+        app.kubernetes.io/part-of: eywa
+    spec:
+      initContainers:
+        - name: render-config
+          image: python:3.12-alpine
+          command:
+            - python3
+            - -c
+            - |
+              import os, pathlib
+              repl = {
+                  "__WHATSAPP_DB_PASSWORD__": os.environ["WHATSAPP_DB_PASSWORD"],
+                  "__WHATSAPP_AS_TOKEN__": os.environ["WHATSAPP_AS_TOKEN"],
+                  "__WHATSAPP_HS_TOKEN__": os.environ["WHATSAPP_HS_TOKEN"],
+                  "__WHATSAPP_PROVISIONING_SECRET__": os.environ["WHATSAPP_PROVISIONING_SECRET"],
+                  "__WHATSAPP_PICKLE_KEY__": os.environ["WHATSAPP_PICKLE_KEY"],
+                  "__DOUBLE_PUPPET_AS_TOKEN__": os.environ["DOUBLE_PUPPET_AS_TOKEN"],
+              }
+              txt = pathlib.Path("/templates/config.yaml.tmpl").read_text()
+              for k, v in repl.items():
+                  txt = txt.replace(k, v)
+              out = pathlib.Path("/data/config.yaml")
+              out.write_text(txt)
+              os.chmod(out, 0o644)
+          envFrom:
+            - secretRef:
+                name: eywa-secrets
+          volumeMounts:
+            - name: config-data
+              mountPath: /data
+            - name: templates
+              mountPath: /templates
+      containers:
+        - name: mautrix-whatsapp
+          image: dock.mau.dev/mautrix/whatsapp:v0.2610.0
+          command: ["/usr/bin/mautrix-whatsapp", "-c", "/data/config.yaml", "--no-update"]
+          ports:
+            - containerPort: 29318
+              name: http
+          volumeMounts:
+            - name: config-data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: config-data
+          emptyDir: {}
+        - name: templates
+          configMap:
+            name: whatsapp-config-template

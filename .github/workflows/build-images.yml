@@ -1,0 +1,49 @@
+name: Build and Push Eywa Container Images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "guardian/**"
+      - "portal/**"
+      - ".github/workflows/build-images.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-guardian:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./guardian
+          push: true
+          tags: |
+            ghcr.io/janst123/eywa-guardian:latest
+            ghcr.io/janst123/eywa-guardian:${{ github.sha }}
+
+  build-portal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./portal
+          push: true
+          tags: |
+            ghcr.io/janst123/eywa-portal:latest
+            ghcr.io/janst123/eywa-portal:${{ github.sha }}

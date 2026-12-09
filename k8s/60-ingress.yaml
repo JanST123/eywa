@@ -1,0 +1,57 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eywa-matrix-ingress
+  namespace: eywa
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+  labels:
+    app.kubernetes.io/name: matrix-synapse
+    app.kubernetes.io/part-of: eywa
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: matrix.eywa.chat
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: matrix-synapse
+                port:
+                  number: 8008
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eywa-portal-ingress
+  namespace: eywa
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+  labels:
+    app.kubernetes.io/name: eywa-portal
+    app.kubernetes.io/part-of: eywa
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: eywa.chat
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: eywa-portal
+                port:
+                  number: 8000
+    - host: www.eywa.chat
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: eywa-portal
+                port:
+                  number: 8000

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Registrieren — eywa.chat{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 540px; margin: 1rem auto;">
+  <h1 style="margin-top:0;">Familien-Konto erstellen</h1>
+  <p class="muted">Eywa ist aktuell in der geschlossenen Beta. Mit einem Invite-Code werden dein Eltern- und Kinder-Account automatisch eingerichtet.</p>
+
+  {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="/register">
+    <label for="invite_code">Beta Invite-Code</label>
+    <input id="invite_code" name="invite_code" type="text" required placeholder="z. B. EYWA-BETA-2026">
+
+    <label for="email">Deine E-Mail-Adresse (Elternteil)</label>
+    <input id="email" name="email" type="email" required placeholder="eltern@beispiel.de">
+
+    <label for="password">Portal-Passwort (mind. 8 Zeichen)</label>
+    <input id="password" name="password" type="password" minlength="8" required>
+
+    <label for="child_name">Vorname des Kindes</label>
+    <input id="child_name" name="child_name" type="text" required placeholder="z. B. Anna">
+
+    <label for="child_age">Alter des Kindes (hilft der KI bei altersgerechter Einschätzung)</label>
+    <input id="child_age" name="child_age" type="number" min="6" max="18" value="12" required>
+
+    <label style="display:flex; gap:0.6rem; align-items:flex-start; font-weight:400; margin-bottom:1.2rem;">
+      <input type="checkbox" name="consent_transparent" value="1" required style="margin-top:0.3rem;">
+      <span class="muted">
+        Ich bestätige, dass ich erziehungsberechtigt bin, die <a href="/datenschutz" target="_blank">Datenschutzerklärung</a> gelesen habe und Eywa offen mit meinem Kind bespreche (keine heimliche Überwachung).
+      </span>
+    </label>
+
+    <button type="submit" class="btn btn-primary" style="width:100%;">Konto &amp; Matrix-Accounts anlegen</button>
+  </form>
+</div>
+{% endblock %}

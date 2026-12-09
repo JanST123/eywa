@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<section style="text-align:center; max-width: 780px; margin: 1.5rem auto 3rem;">
+  <h1 style="font-size: clamp(2rem, 4vw, 2.9rem); line-height: 1.15; margin-bottom: 1rem;">
+    WhatsApp für Kinder — <span style="color: var(--primary);">sicher &amp; mit Privatsphäre.</span>
+  </h1>
+  <p class="muted" style="font-size: 1.15rem; margin-bottom: 1.75rem;">
+    Mit <strong>Eywa</strong> (<em>„Ey WhatsApp!“</em>) chattet dein Kind mit all seinen Klassengruppen und Freunden über <strong>Element X</strong> statt der normalen WhatsApp-App:
+    <strong>keine WhatsApp-Kanäle, keine unbekannten Anrufe</strong> — und eine KI warnt dich nur bei echten Gefahren, ohne dass du ganze Chats mitlesen musst.
+  </p>
+  <div style="display:flex; gap:0.85rem; justify-content:center; flex-wrap:wrap;">
+    <a href="/register" class="btn btn-primary">🚀 Kostenlos registrieren (Beta)</a>
+    <a href="#selfhosting" class="btn btn-outline">🏠 Selbst hosten (Open Source)</a>
+  </div>
+</section>
+
+<section id="so-funktionierts" class="grid grid-3" style="margin-bottom: 3rem;">
+  <div class="card">
+    <h3>🔔 Neue Kontakte &amp; Gruppen</h3>
+    <p class="muted">
+      Sobald dein Kind einen neuen WhatsApp-Kontakt anschreibt oder einer neuen Gruppe beitritt, meldet der Eywa-Bot dir Name &amp; Typ des Chats — ganz ohne Nachrichteninhalte.
+    </p>
+  </div>
+  <div class="card">
+    <h3>🧠 KI-Schutz im Arbeitsspeicher</h3>
+    <p class="muted">
+      Unsere KI prüft Nachrichten flüchtig im RAM auf <strong>Cybermobbing, Cybergrooming, sexuelle Inhalte, Gewalt oder Illegales</strong>. Harmloser Smalltalk wird ignoriert.
+    </p>
+  </div>
+  <div class="card">
+    <h3>🚫 Keine Kanäle &amp; keine Anrufe</h3>
+    <p class="muted">
+      Da dein Kind <strong>Element X</strong> statt WhatsApp nutzt, funktionieren weder WhatsApp-Kanäle noch unbekannte WhatsApp-Anrufe — deutlich weniger Ablenkung und Risiko.
+    </p>
+  </div>
+</section>
+
+<section class="card" style="margin-bottom: 2.5rem;">
+  <h2>📱 In 3 Schritten eingerichtet</h2>
+  <div class="grid grid-3" style="margin-top: 1rem;">
+    <div>
+      <strong>1. Kostenlos auf eywa.chat registrieren</strong>
+      <p class="muted">Mit deinem Beta-Invite-Code erstellen wir automatisch einen geschützten Eltern- und Kinder-Account auf <code>eywa.chat</code>.</p>
+    </div>
+    <div>
+      <strong>2. WhatsApp einmalig per QR-Code verbinden</strong>
+      <p class="muted">Direkt hier auf der Webseite erscheint dein persönlicher QR-Code. Einmal mit WhatsApp scannen — fertig. Kein Chat mit komplizierten Bots nötig.</p>
+    </div>
+    <div>
+      <strong>3. Element X für Kind &amp; Eltern installieren</strong>
+      <p class="muted">
+        Dein Kind chattet ab sofort in <strong>Element X</strong> (<a href="https://apps.apple.com/app/element-x-secure-chat-call/id1631335820" target="_blank" rel="noopener">iPhone</a> / <a href="https://play.google.com/store/apps/details?id=io.element.android.x" target="_blank" rel="noopener">Android</a>).
+        Du installierst ebenfalls Element X, um Alarme &amp; anonymisierte Gruppen-Zusammenfassungen (<code>!summary</code>) zu erhalten.
+        <em>(Alternativ funktionieren auch FluffyChat, SchildiChat oder Element Web.)</em>
+      </p>
+    </div>
+  </div>
+</section>
+
+<section id="selfhosting" class="card" style="background: #f8fafc;">
+  <h2>🏠 Für Datenschutz-Profis: 100 % Open Source &amp; Self-Hosting</h2>
+  <p class="muted">
+    Eywa ist vollständig Open Source (MIT-Lizenz). Wenn du maximale Kontrolle über deine Daten möchtest, kannst du den gesamten Stack (Matrix Synapse + WhatsApp-Bridge + Eywa-Guardian) in wenigen Minuten auf deinem eigenen Server betreiben.
+  </p>
+  <ul class="muted">
+    <li><strong>Minimale Server-Anforderungen:</strong> 2 vCPU, 4 GB RAM, 20 GB SSD (z. B. ein günstiger Linux-VPS ab ~5 €/Monat)</li>
+    <li><strong>Quellcode &amp; Anleitung:</strong> <a href="https://github.com/JanST123/eywa" target="_blank" rel="noopener">github.com/JanST123/eywa</a> (Docker Compose &amp; Kubernetes)</li>
+    <li><strong>KI-Kosten:</strong> Google Gemini Flash-Lite kostet typischerweise nur wenige Cent pro Kind und Monat.</li>
+  </ul>
+</section>
+{% endblock %}

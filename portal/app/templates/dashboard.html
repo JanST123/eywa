@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Familien-Dashboard — eywa.chat{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
+  <div>
+    <h1 style="margin:0;">🛡️ Dashboard für {{ family.child_name }}</h1>
+    <p class="muted" style="margin:0.25rem 0 0;">Angemeldet als {{ family.email }}</p>
+  </div>
+  <form method="post" action="/logout">
+    <button type="submit" class="btn btn-outline">Abmelden</button>
+  </form>
+</div>
+
+{% if onboarding_pws %}
+<div class="alert alert-success">
+  <strong>🎉 Deine Matrix-Accounts auf <code>{{ domain }}</code> wurden erstellt!</strong><br>
+  Bitte notiere dir diese einmalig angezeigten Element-X-Zugangsdaten (werden nach 30 Minuten automatisch aus dieser Ansicht entfernt):
+</div>
+{% endif %}
+
+<div class="grid grid-2" style="margin-bottom:1.5rem;">
+  <div class="card">
+    <h2 style="margin-top:0;">1. Element X Zugangsdaten</h2>
+    <p class="muted">Server-Adresse in <strong>Element X</strong>: <code>{{ domain }}</code></p>
+    <div style="background:#f8fafc; padding:0.9rem; border-radius:10px; margin-bottom:0.85rem;">
+      <strong>👨‍👩‍👧 Eltern-Account (für Warnungen &amp; <code>!summary</code>):</strong><br>
+      Benutzer: <code>{{ family.parent_user_id }}</code><br>
+      {% if onboarding_pws %}Passwort: <code>{{ onboarding_pws.parent_pw }}</code>{% endif %}
+    </div>
+    <div style="background:#f8fafc; padding:0.9rem; border-radius:10px;">
+      <strong>🧒 Kinder-Account ({{ family.child_name }} — ersetzt WhatsApp):</strong><br>
+      Benutzer: <code>{{ family.child_user_id }}</code><br>
+      {% if onboarding_pws %}Passwort: <code>{{ onboarding_pws.child_pw }}</code>{% endif %}
+    </div>
+    <p class="muted" style="font-size:0.88rem; margin-top:0.85rem;">
+      Empfohlener Client: <a href="https://apps.apple.com/app/element-x-secure-chat-call/id1631335820" target="_blank" rel="noopener">Element X (iOS)</a> ·
+      <a href="https://play.google.com/store/apps/details?id=io.element.android.x" target="_blank" rel="noopener">Element X (Android)</a>
+      (Alternativen: FluffyChat, SchildiChat).
+    </p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">2. WhatsApp per QR-Code verbinden</h2>
+    <p class="muted">
+      Öffne einmalig <strong>WhatsApp</strong> auf dem Handy deines Kindes → <em>Verknüpfte Geräte → Gerät verknüpfen</em> und scanne diesen QR-Code:
+    </p>
+    <div id="qr-status" class="alert alert-info" style="display:none;"></div>
+    <div id="qr-box" style="display:flex; justify-content:center; align-items:center; min-height:220px; background:#f8fafc; border-radius:12px; margin-bottom:1rem; padding:1rem;">
+      {% if family.whatsapp_connected %}
+        <div style="text-align:center;">
+          <div style="font-size:2.5rem;">✅</div>
+          <strong>WhatsApp ist bereits verbunden!</strong>
+        </div>
+      {% else %}
+        <span class="muted">Klicke unten auf „QR-Code laden“</span>
+      {% endif %}
+    </div>
+    <button id="qr-btn" type="button" class="btn btn-primary" style="width:100%;" onclick="startQrFlow()">
+      📷 WhatsApp QR-Code laden
+    </button>
+    <p class="muted" style="font-size:0.85rem; margin-top:0.75rem;">
+      💡 <strong>Tipp:</strong> WhatsApp trennt verknüpfte Geräte, wenn die WhatsApp-App länger als 14 Tage gar nicht online war. Sperre WhatsApp auf dem Kinder-Handy am besten per Bildschirmzeit/App-Sperre (oder lass es auf einem alten Zweithandy im WLAN).
+    </p>
+  </div>
+</div>
+
+<div class="card" style="border-color:#fecaca;">
+  <h3 style="margin-top:0; color:var(--danger);">Konto &amp; Daten löschen</h3>
+  <p class="muted">
+    Beendet den Schutz-Dienst für {{ family.child_name }}, trennt die WhatsApp-Verbindung und löscht dein Familien-Konto unwiderruflich aus unserer Datenbank.
+  </p>
+  <form method="post" action="/account/delete" onsubmit="return confirm('Möchtest du das Konto und die WhatsApp-Verknüpfung wirklich dauerhaft löschen?');">
+    <button type="submit" class="btn btn-danger">🗑️ Konto &amp; Verbindung löschen</button>
+  </form>
+</div>
+
+<script>
+let qrActive = false;
+
+async function startQrFlow() {
+  const btn = document.getElementById("qr-btn");
+  const box = document.getElementById("qr-box");
+  const status = document.getElementById("qr-status");
+  btn.disabled = true;
+  status.style.display = "block";
+  status.className = "alert alert-info";
+  status.textContent = "Verbinde mit WhatsApp-Bridge und erzeuge QR-Code...";
+  box.innerHTML = "<span class='muted'>Lade QR-Code...</span>";
+  qrActive = true;
+
+  try {
+    const res = await fetch("/api/whatsapp/qr/start", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      throw new Error(data.error || "QR-Code konnte nicht geladen werden.");
+    }
+    if (data.svg) {
+      box.innerHTML = data.svg;
+      status.textContent = "Scanne den QR-Code jetzt mit WhatsApp (Verknüpfte Geräte)...";
+    }
+    await pollQrStep(data.login_id, data.step_id);
+  } catch (err) {
+    status.className = "alert alert-error";
+    status.textContent = "Fehler: " + err.message;
+    btn.disabled = false;
+    qrActive = false;
+  }
+}
+
+async function pollQrStep(loginId, stepId) {
+  const btn = document.getElementById("qr-btn");
+  const box = document.getElementById("qr-box");
+  const status = document.getElementById("qr-status");
+
+  while (qrActive && loginId && stepId) {
+    const res = await fetch("/api/whatsapp/qr/wait", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ login_id: loginId, step_id: stepId }),
+    });
+    const data = await res.json();
+    if (data.type === "complete") {
+      status.className = "alert alert-success";
+      status.textContent = "✅ WhatsApp erfolgreich verknüpft! Alle Chats erscheinen jetzt in Element X.";
+      box.innerHTML = "<div style='text-align:center;'><div style='font-size:2.5rem;'>✅</div><strong>Verbunden!</strong></div>";
+      btn.disabled = false;
+      qrActive = false;
+      return;
+    }
+    if (data.type === "display_and_wait" && data.svg) {
+      box.innerHTML = data.svg;
+      stepId = data.step_id;
+      status.textContent = "QR-Code aktualisiert — bitte jetzt mit WhatsApp scannen...";
+      continue;
+    }
+    throw new Error(data.error || "Verknüpfung abgebrochen oder abgelaufen. Bitte erneut versuchen.");
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Login — eywa.chat{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 440px; margin: 2rem auto;">
+  <h1 style="margin-top:0;">Eltern-Login</h1>
+  {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+  {% endif %}
+  <form method="post" action="/login">
+    <label for="email">E-Mail-Adresse</label>
+    <input id="email" name="email" type="email" required>
+    <label for="password">Passwort</label>
+    <input id="password" name="password" type="password" required>
+    <button type="submit" class="btn btn-primary" style="width:100%;">Anmelden</button>
+  </form>
+  <p class="muted" style="margin-top:1rem; text-align:center;">
+    Noch kein Konto? <a href="/register">Mit Invite-Code registrieren</a>
+  </p>
+</div>
+{% endblock %}

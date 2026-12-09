@@ -1,0 +1,18 @@
+# Local secrets & runtime data (NEVER commit!)
+k8s/01-secrets.yaml
+k8s/20-synapse-secrets.yaml
+k8s/30-whatsapp-secrets.yaml
+*.key
+*.pem
+config.yaml
+.env
+element-keys.txt
+data/
+
+# Python / Node
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.DS_Store

@@ -1,0 +1,324 @@
+"""Dynamic Multi-Tenant PostgreSQL backend and Synapse auto-provisioning for eywa-guardian."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import logging
+import os
+import secrets
+from typing import Dict, List, Optional
+
+import asyncpg
+import httpx
+
+from src.config import (
+    AnalysisConfig,
+    AppConfig,
+    BridgesConfig,
+    FamilyConfig,
+    GeminiConfig,
+    HomeserverConfig,
+    MatrixAccountConfig,
+    StorageConfig,
+)
+from src.guardian import FamilyObserver, MatrixGuardianService
+
+logger = logging.getLogger(__name__)
+
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS families (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    parent_user_id TEXT NOT NULL,
+    child_user_id TEXT NOT NULL,
+    child_name TEXT NOT NULL,
+    child_age INTEGER NOT NULL DEFAULT 12,
+    child_access_token TEXT NOT NULL,
+    child_device_id TEXT NOT NULL,
+    parent_alert_room_id TEXT DEFAULT '',
+    whatsapp_connected BOOLEAN NOT NULL DEFAULT FALSE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS guardian_bot_state (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+"""
+
+
+async def register_matrix_user_via_shared_secret(
+    homeserver_url: str,
+    shared_secret: str,
+    username: str,
+    password: str,
+    admin: bool = False,
+) -> Dict[str, str]:
+    """Registers a Matrix user using Synapse's /_synapse/admin/v1/register HMAC shared secret."""
+    base = homeserver_url.rstrip("/")
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        nonce_resp = await client.get(f"{base}/_synapse/admin/v1/register")
+        nonce_resp.raise_for_status()
+        nonce = nonce_resp.json()["nonce"]
+
+        mac = hmac.new(key=shared_secret.encode("utf-8"), digestmod=hashlib.sha1)
+        mac.update(nonce.encode("utf-8"))
+        mac.update(b"\x00")
+        mac.update(username.encode("utf-8"))
+        mac.update(b"\x00")
+        mac.update(password.encode("utf-8"))
+        mac.update(b"\x00")
+        mac.update(b"admin" if admin else b"notadmin")
+
+        payload = {
+            "nonce": nonce,
+            "username": username,
+            "password": password,
+            "admin": admin,
+            "mac": mac.hexdigest(),
+        }
+        reg_resp = await client.post(f"{base}/_synapse/admin/v1/register", json=payload)
+        reg_resp.raise_for_status()
+        return reg_resp.json()
+
+
+class MultiTenantGuardianRunner:
+    """
+    Runs MatrixGuardianService in dynamic multi-tenant mode backed by PostgreSQL (`eywa_portal`).
+    Automatically spawns and stops FamilyObserver tasks as families register or delete their accounts.
+    """
+
+    def __init__(self, db_url: str) -> None:
+        self.db_url = db_url
+        self.pool: Optional[asyncpg.Pool] = None
+        self.service: Optional[MatrixGuardianService] = None
+        self.observer_tasks: Dict[str, asyncio.Task] = {}
+        self._stopping = False
+
+    async def _get_bot_kv(self, key: str) -> Optional[str]:
+        assert self.pool is not None
+        row = await self.pool.fetchrow("SELECT value FROM guardian_bot_state WHERE key = $1", key)
+        return row["value"] if row else None
+
+    async def _set_bot_kv(self, key: str, value: str) -> None:
+        assert self.pool is not None
+        await self.pool.execute(
+            """
+            INSERT INTO guardian_bot_state (key, value) VALUES ($1, $2)
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+            """,
+            key,
+            value,
+        )
+
+    async def _ensure_guardian_bot_credentials(self, homeserver_url: str, domain: str) -> MatrixAccountConfig:
+        """Restores or automatically registers @guardian:<domain> via Synapse shared secret."""
+        bot_localpart = os.environ.get("GUARDIAN_BOT_LOCALPART", "guardian")
+        bot_user_id = f"@{bot_localpart}:{domain}"
+
+        saved_token = await self._get_bot_kv("access_token")
+        saved_device = await self._get_bot_kv("device_id")
+        if saved_token and saved_device:
+            return MatrixAccountConfig(
+                user_id=bot_user_id,
+                access_token=saved_token,
+                device_id=saved_device,
+                device_name="Eywa Guardian Bot",
+            )
+
+        shared_secret = os.environ.get("SYNAPSE_REGISTRATION_SHARED_SECRET", "")
+        if not shared_secret:
+            raise RuntimeError(
+                "SYNAPSE_REGISTRATION_SHARED_SECRET muss gesetzt sein, um @guardian automatisch anzulegen."
+            )
+
+        password = secrets.token_urlsafe(32)
+        logger.info("Registriere Guardian-Bot Account %s auf %s...", bot_user_id, homeserver_url)
+        data = await register_matrix_user_via_shared_secret(
+            homeserver_url=homeserver_url,
+            shared_secret=shared_secret,
+            username=bot_localpart,
+            password=password,
+            admin=False,
+        )
+        access_token = data["access_token"]
+        device_id = data["device_id"]
+        await self._set_bot_kv("access_token", access_token)
+        await self._set_bot_kv("device_id", device_id)
+        logger.info("Guardian-Bot %s erfolgreich registriert (Device: %s).", bot_user_id, device_id)
+
+        return MatrixAccountConfig(
+            user_id=bot_user_id,
+            access_token=access_token,
+            device_id=device_id,
+            device_name="Eywa Guardian Bot",
+        )
+
+    async def _load_active_families(self) -> List[FamilyConfig]:
+        assert self.pool is not None
+        rows = await self.pool.fetch(
+            """
+            SELECT id, parent_user_id, child_user_id, child_name, child_age,
+                   child_access_token, child_device_id, parent_alert_room_id
+            FROM families
+            WHERE is_active = TRUE
+            ORDER BY created_at ASC
+            """
+        )
+        result: List[FamilyConfig] = []
+        for r in rows:
+            result.append(
+                FamilyConfig(
+                    family_id=r["id"],
+                    child_name=r["child_name"],
+                    child_age=r["child_age"],
+                    child=MatrixAccountConfig(
+                        user_id=r["child_user_id"],
+                        access_token=r["child_access_token"],
+                        device_id=r["child_device_id"],
+                        device_name="Eywa Child Safety Observer",
+                    ),
+                    parent_user_ids=[r["parent_user_id"]],
+                    parent_alert_room_id=r["parent_alert_room_id"] or "",
+                )
+            )
+        return result
+
+    async def _sync_tenants_loop(self) -> None:
+        """Polls PostgreSQL every 10 seconds to dynamically add or remove FamilyObserver tasks."""
+        assert self.service is not None
+        assert self.pool is not None
+
+        while not self._stopping:
+            try:
+                active_families = await self._load_active_families()
+                active_ids = {f.family_id for f in active_families}
+
+                # 1. Start observers for newly registered families
+                for fam in active_families:
+                    if fam.family_id not in self.service.observers:
+                        logger.info(
+                            "Neue Familie '%s' (%s) erkannt — starte dynamischen Observer...",
+                            fam.family_id,
+                            fam.child.user_id,
+                        )
+                        obs = FamilyObserver(
+                            app_config=self.service.config,
+                            family_config=fam,
+                            state_store=self.service.state,
+                            bridge_detector=self.service.bridge_detector,
+                            analyzer=self.service.analyzer,
+                            guardian_bot_service=self.service,
+                        )
+                        self.service.observers[fam.family_id] = obs
+                        self.service.config.families.append(fam)
+
+                        # Create parent control room and persist room_id back to PostgreSQL
+                        try:
+                            room_id = await self.service.ensure_parent_alert_room(fam)
+                            await self.pool.execute(
+                                "UPDATE families SET parent_alert_room_id = $1 WHERE id = $2",
+                                room_id,
+                                fam.family_id,
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            logger.warning("Konnte Kontrollraum für %s noch nicht erstellen: %s", fam.family_id, exc)
+
+                        task = asyncio.create_task(
+                            self.service._run_observer_loop(obs),
+                            name=f"observer_{fam.family_id}",
+                        )
+                        self.observer_tasks[fam.family_id] = task
+
+                # 2. Stop observers for deleted / deactivated families
+                for existing_id in list(self.service.observers.keys()):
+                    if existing_id not in active_ids:
+                        logger.info("Familie '%s' wurde entfernt — stoppe Observer...", existing_id)
+                        task = self.observer_tasks.pop(existing_id, None)
+                        if task:
+                            task.cancel()
+                        obs = self.service.observers.pop(existing_id, None)
+                        if obs:
+                            try:
+                                await obs.client.close()
+                            except Exception:  # noqa: BLE001
+                                pass
+                        self.service.config.families = [
+                            f for f in self.service.config.families if f.family_id != existing_id
+                        ]
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:  # noqa: BLE001
+                logger.error("Fehler im Multi-Tenant DB-Sync-Loop: %s", exc)
+
+            await asyncio.sleep(10)
+
+    async def start(self) -> None:
+        self.pool = await asyncpg.create_pool(self.db_url, min_size=1, max_size=5)
+        async with self.pool.acquire() as conn:
+            await conn.execute(SCHEMA_SQL)
+
+        homeserver_url = os.environ.get("MATRIX_HOMESERVER_URL", "http://matrix-synapse.eywa.svc.cluster.local:8008")
+        domain = os.environ.get("MATRIX_DOMAIN", "eywa.chat")
+        gemini_key = os.environ.get("GEMINI_API_KEY", "")
+        gemini_model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+        data_dir = os.environ.get("GUARDIAN_DATA_DIR", "/data")
+
+        if not gemini_key:
+            raise RuntimeError("GEMINI_API_KEY Umgebungsvariable fehlt!")
+
+        bot_cfg = await self._ensure_guardian_bot_credentials(homeserver_url, domain)
+        initial_families = await self._load_active_families()
+
+        app_cfg = AppConfig(
+            homeserver=HomeserverConfig(url=homeserver_url, domain=domain),
+            guardian_bot=bot_cfg,
+            gemini=GeminiConfig(api_key=gemini_key, model=gemini_model, store_interactions=False),
+            analysis=AnalysisConfig(
+                batch_message_threshold=int(os.environ.get("BATCH_MESSAGE_THRESHOLD", "8")),
+                max_wait_seconds=int(os.environ.get("MAX_WAIT_SECONDS", "600")),
+                context_window_messages=int(os.environ.get("CONTEXT_WINDOW_MESSAGES", "25")),
+                min_alert_severity=os.environ.get("MIN_ALERT_SEVERITY", "medium"),
+                default_summary_messages=int(os.environ.get("DEFAULT_SUMMARY_MESSAGES", "40")),
+            ),
+            bridges=BridgesConfig(
+                only_monitor_bridged_rooms=True,
+                bot_user_ids=[
+                    f"@whatsappbot:{domain}",
+                    f"@signalbot:{domain}",
+                    f"@telegrambot:{domain}",
+                ],
+                ghost_user_prefixes=["@whatsapp_", "@signal_", "@telegram_"],
+            ),
+            families=initial_families,
+            storage=StorageConfig(data_dir=data_dir, log_level=os.environ.get("LOG_LEVEL", "INFO")),
+        )
+
+        self.service = MatrixGuardianService(app_cfg)
+        await self.service.state.initialize()
+
+        bot_task = asyncio.create_task(self.service._run_bot_loop(), name="guardian_bot_loop")
+        timer_task = asyncio.create_task(self.service._periodic_timer_loop(), name="periodic_timer_loop")
+        tenant_task = asyncio.create_task(self._sync_tenants_loop(), name="tenant_sync_loop")
+
+        for fam_id, obs in self.service.observers.items():
+            self.observer_tasks[fam_id] = asyncio.create_task(
+                self.service._run_observer_loop(obs),
+                name=f"observer_{fam_id}",
+            )
+
+        await asyncio.gather(bot_task, timer_task, tenant_task)
+
+    async def stop(self) -> None:
+        self._stopping = True
+        for task in self.observer_tasks.values():
+            task.cancel()
+        if self.service:
+            await self.service.stop()
+        if self.pool:
+            await self.pool.close()

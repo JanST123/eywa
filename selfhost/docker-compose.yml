@@ -1,0 +1,21 @@
+# Minimal single-server Docker Compose setup for self-hosting Eywa Guardian
+# Pair with an existing Matrix Synapse + mautrix-whatsapp setup (e.g. matrix-docker-ansible-deploy)
+services:
+  eywa-guardian:
+    image: ghcr.io/janst123/eywa-guardian:latest
+    container_name: eywa-guardian
+    restart: unless-stopped
+    environment:
+      - GUARDIAN_CONFIG=/data/config.yaml
+      - GUARDIAN_DATA_DIR=/data
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    volumes:
+      - ./data:/data
+      - ./config.yaml:/data/config.yaml:ro
+    networks:
+      - matrix-net
+
+networks:
+  matrix-net:
+    external: true
+    name: ${MATRIX_DOCKER_NETWORK:-matrix-homeserver}

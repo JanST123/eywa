@@ -1,0 +1,90 @@
+# ============================================================================
+# Matrix Child Guardian (matrix-guardian) - Beispiel-Konfiguration
+# Kopiere diese Datei nach config.yaml und passe die Werte an deinen Server an.
+# ============================================================================
+
+homeserver:
+  # Intern im Docker-Netzwerk von matrix-docker-ansible-deploy:
+  # http://matrix-synapse:8008  (oder öffentlich https://matrix.dein-server.de)
+  url: "http://matrix-synapse:8008"
+  domain: "dein-server.de"
+
+# 1. Der Guardian-Bot Account (kommuniziert mit den Eltern im Kontrollraum)
+guardian_bot:
+  user_id: "@guardian:dein-server.de"
+  # Entweder access_token + device_id (empfohlen, via scripts/get_matrix_token.py)
+  # oder password angeben (beim ersten Start wird dann automatisch ein Token erzeugt):
+  access_token: "syt_DEIN_GUARDIAN_BOT_TOKEN"
+  device_id: "GUARDIANBOT01"
+  password: ""
+  device_name: "Matrix Child Guardian Bot"
+
+# 2. Google Gemini KI-Konfiguration
+gemini:
+  # Alternativ kann auch die Umgebungsvariable GEMINI_API_KEY gesetzt werden
+  api_key: "AIzaSy_DEIN_GEMINI_API_KEY"
+  # Unterstützte aktuelle Flash-Modelle (google-genai >= 2.3.0):
+  # - "gemini-3.8-flash"      (Empfohlen: beste Erkennungsqualität & Nuancen)
+  # - "gemini-3.5-flash-lite" (Ultraschnelles 3.5 Flash-Modell mit minimalen Kosten)
+  model: "gemini-3.8-flash"
+  # Niemals Interaktionen serverseitig speichern (Privacy-First):
+  store_interactions: false
+
+# 3. Regeln für die automatische Sicherheitsprüfung & Pufferung
+analysis:
+  # Nach wie vielen neuen Nachrichten in einem Raum soll automatisch geprüft werden?
+  batch_message_threshold: 8
+  # Oder spätestens nach wie vielen Sekunden seit der ersten ungeprüften Nachricht?
+  max_wait_seconds: 600
+  # Wie viele vorherige Nachrichten sollen als Sliding-Window-Kontext im RAM bleiben?
+  context_window_messages: 25
+  # Ab welchem Schweregrad sollen Eltern alarmiert werden?
+  # Optionen: "low" | "medium" | "high" | "critical"
+  min_alert_severity: "medium"
+  # Wie viele Nachrichten sollen standardmäßig bei `!summary` zusammengefasst werden?
+  default_summary_messages: 40
+
+# 4. Erkennung von Bridge-Räumen (WhatsApp, Signal, Telegram)
+bridges:
+  # Wenn true, werden NUR Räume überwacht, die als Bridge-Raum erkannt wurden.
+  # Wenn false, werden auch direkte Matrix-Räume des Kindes überwacht.
+  only_monitor_bridged_rooms: true
+  # Bekannte Bridge-Bots auf deinem matrix-docker-ansible-deploy Server:
+  bot_user_ids:
+    - "@whatsappbot:dein-server.de"
+    - "@signalbot:dein-server.de"
+    - "@telegrambot:dein-server.de"
+  # Bekannte Ghost-User-Präfixe der Mautrix-Bridges:
+  ghost_user_prefixes:
+    - "@whatsapp_"
+    - "@signal_"
+    - "@telegram_"
+
+# 5. Familien / Überwachte Kinder-Accounts (Multi-Tenant-fähig)
+families:
+  - family_id: "familie_jan"
+    child_name: "Kind"
+    # Altersgruppe hilft der KI, altersgerecht zwischen harmlosem Jugend-Slang
+    # und echten Gefahren (Grooming, Mobbing, Explizites) zu unterscheiden:
+    child_age: 12
+    child:
+      user_id: "@kind:dein-server.de"
+      # Erzeuge dieses Token einmalig mit:
+      # python3 scripts/get_matrix_token.py --homeserver https://matrix.dein-server.de --username @kind:dein-server.de
+      access_token: "syt_DEIN_KIND_OBSERVER_TOKEN"
+      device_id: "CHILDOBSERVER01"
+      password: ""
+      device_name: "Child Safety Observer"
+    # Eltern-Accounts, die Befehle (!rooms, !summary, !scan) senden dürfen
+    # und Alarme empfangen:
+    parent_user_ids:
+      - "@jan:dein-server.de"
+    # Optional: Feste Room-ID des Eltern-Kontrollraums (z. B. "!abc123xyz:dein-server.de").
+    # Wenn leer (""), erstellt der Guardian-Bot beim ersten Start automatisch einen
+    # privaten, verschlüsselten Raum mit den parent_user_ids!
+    parent_alert_room_id: ""
+
+# 6. Lokaler Speicherpfad (nur für E2EE-Crypto-Keys und bekannte Room-IDs, KEINE Chatlogs!)
+storage:
+  data_dir: "/data"
+  log_level: "INFO"
