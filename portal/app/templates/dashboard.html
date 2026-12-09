@@ -77,6 +77,31 @@
 <script>
 let qrActive = false;
 
+async function safeParseJson(res) {
+  const ct = (res.headers.get("content-type") || "").toLowerCase();
+  if (!ct.includes("application/json")) {
+    return { type: "paused" };
+  }
+  try {
+    return await res.json();
+  } catch {
+    return { type: "paused" };
+  }
+}
+
+function showQrPaused() {
+  const btn = document.getElementById("qr-btn");
+  const box = document.getElementById("qr-box");
+  const status = document.getElementById("qr-status");
+  status.style.display = "block";
+  status.className = "alert alert-info";
+  status.textContent = "⏸️ QR-Code pausiert — klicke einfach erneut auf den Button, um einen frischen QR-Code zu laden.";
+  box.innerHTML = "<div style='text-align:center;' class='muted'><div style='font-size:2rem; margin-bottom:0.35rem;'>⏸️</div><strong>QR-Code pausiert</strong><br><small>Aus Sicherheitsgründen laufen WhatsApp-QR-Codes nach kurzer Zeit ab.</small></div>";
+  btn.textContent = "🔄 Neuen QR-Code laden";
+  btn.disabled = false;
+  qrActive = false;
+}
+
 async function startQrFlow() {
   const btn = document.getElementById("qr-btn");
   const box = document.getElementById("qr-box");
@@ -90,7 +115,11 @@ async function startQrFlow() {
 
   try {
     const res = await fetch("/api/whatsapp/qr/start", { method: "POST" });
-    const data = await res.json();
+    const data = await safeParseJson(res);
+    if (data.type === "paused") {
+      showQrPaused();
+      return;
+    }
     if (!res.ok || data.error) {
       throw new Error(data.error || "QR-Code konnte nicht geladen werden.");
     }
@@ -118,11 +147,12 @@ async function pollQrStep(loginId, stepId) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ login_id: loginId, step_id: stepId }),
     });
-    const data = await res.json();
+    const data = await safeParseJson(res);
     if (data.type === "complete") {
       status.className = "alert alert-success";
       status.textContent = "✅ WhatsApp erfolgreich verknüpft! Alle Chats erscheinen jetzt in Element X.";
       box.innerHTML = "<div style='text-align:center;'><div style='font-size:2.5rem;'>✅</div><strong>Verbunden!</strong></div>";
+      btn.textContent = "📷 WhatsApp QR-Code laden";
       btn.disabled = false;
       qrActive = false;
       return;
@@ -133,7 +163,8 @@ async function pollQrStep(loginId, stepId) {
       status.textContent = "QR-Code aktualisiert — bitte jetzt mit WhatsApp scannen...";
       continue;
     }
-    throw new Error(data.error || "Verknüpfung abgebrochen oder abgelaufen. Bitte erneut versuchen.");
+    showQrPaused();
+    return;
   }
 }
 </script>

@@ -458,18 +458,27 @@ async def whatsapp_qr_wait(request: Request) -> JSONResponse:
 
     user_id = family["child_user_id"]
     headers = {"Authorization": f"Bearer {WHATSAPP_PROVISIONING_SECRET}"}
-    async with httpx.AsyncClient(timeout=65.0) as client:
-        resp = await client.post(
-            f"{WHATSAPP_BRIDGE_URL}/_matrix/provision/v3/login/step/{login_id}/{step_id}/display_and_wait",
-            params={"user_id": user_id},
-            headers=headers,
-        )
-        if resp.status_code >= 400:
-            return JSONResponse(
-                status_code=502,
-                content={"type": "error", "error": resp.text},
+    try:
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            resp = await client.post(
+                f"{WHATSAPP_BRIDGE_URL}/_matrix/provision/v3/login/step/{login_id}/{step_id}/display_and_wait",
+                params={"user_id": user_id},
+                headers=headers,
             )
-        data = resp.json()
+    except httpx.TimeoutException:
+        return JSONResponse(content={"type": "paused"})
+    except httpx.RequestError as exc:
+        logger.warning("Bridge-Verbindungsfehler beim QR-Polling: %s", exc)
+        return JSONResponse(content={"type": "paused"})
+
+    if resp.status_code in (400, 404, 408, 410, 504):
+        return JSONResponse(content={"type": "paused"})
+    if resp.status_code >= 400:
+        return JSONResponse(
+            status_code=200,
+            content={"type": "paused", "detail": resp.text},
+        )
+    data = resp.json()
 
     step_type = data.get("type")
     if step_type == "complete" and db_pool:
