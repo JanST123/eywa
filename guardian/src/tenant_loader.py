@@ -285,6 +285,7 @@ class MultiTenantGuardianRunner:
                 context_window_messages=int(os.environ.get("CONTEXT_WINDOW_MESSAGES", "25")),
                 min_alert_severity=os.environ.get("MIN_ALERT_SEVERITY", "medium"),
                 default_summary_messages=int(os.environ.get("DEFAULT_SUMMARY_MESSAGES", "40")),
+                alert_cooldown_days=int(os.environ.get("ALERT_COOLDOWN_DAYS", "14")),
             ),
             bridges=BridgesConfig(
                 only_monitor_bridged_rooms=True,

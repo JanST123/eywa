@@ -54,6 +54,7 @@ class AnalysisConfig(BaseModel):
     context_window_messages: int = Field(default=25, ge=5, le=200)
     min_alert_severity: str = Field(default="medium")
     default_summary_messages: int = Field(default=40, ge=5, le=200)
+    alert_cooldown_days: int = Field(default=14, ge=0, le=365)
 
 
 class BridgesConfig(BaseModel):

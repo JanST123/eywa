@@ -339,6 +339,24 @@ class FamilyObserver:
             if buf.unscanned_count == 0 and not force:
                 return None
 
+            cooldown_days = self.app_config.analysis.alert_cooldown_days
+            if not force and cooldown_days > 0:
+                cooldown_until = await self.state.get_room_alert_cooldown_until(
+                    self.family.family_id,
+                    room_id,
+                    cooldown_days,
+                )
+                if cooldown_until is not None:
+                    logger.info(
+                        "[%s] Automatische Warnung für Raum %s ist bis %s pausiert (%d Tage Cooldown) — überspringe Scan.",
+                        self.family.family_id,
+                        room_id,
+                        cooldown_until.strftime("%d.%m.%Y %H:%M UTC"),
+                        cooldown_days,
+                    )
+                    buf.mark_scanned(clear_context=False)
+                    return None
+
             transcript, count = buf.format_anonymized_transcript()
             if not transcript or count == 0:
                 return None
@@ -369,7 +387,6 @@ class FamilyObserver:
                     room_type_label=info.chat_type_label_de,
                     child_age=self.family.child_age,
                 )
-                buf.mark_scanned(clear_context=False)
             except Exception as exc:  # noqa: BLE001
                 logger.error("Fehler bei der Gemini-Sicherheitsanalyse für %s: %s", room_id, exc)
                 return None
@@ -378,8 +395,11 @@ class FamilyObserver:
             found_sev = SeverityLevel(result.severity.lower())
 
             if not result.is_safe and found_sev.rank >= min_sev.rank:
+                buf.mark_scanned(clear_context=True)
+                await self.state.set_room_alert_timestamp(self.family.family_id, room_id)
                 await self.send_safety_alert(info, result)
             else:
+                buf.mark_scanned(clear_context=False)
                 logger.info(
                     "[%s] Sicherheitsprüfung für '%s' unauffällig (is_safe=%s, severity=%s).",
                     self.family.family_id,
@@ -416,6 +436,13 @@ class FamilyObserver:
             )
         excerpts_block = "\n\n".join(excerpts_lines) or "*(Keine wörtlichen Auszüge beigefügt)*"
 
+        cooldown_days = self.app_config.analysis.alert_cooldown_days
+        cooldown_note = (
+            f"\n\n🔕 *Hinweis: Automatische Warnungen für diesen Chat sind jetzt für {cooldown_days} Tage pausiert (du kannst jederzeit manuell mit `!scan` prüfen).*"
+            if cooldown_days > 0
+            else ""
+        )
+
         msg = (
             f"🚨 **Jugendschutz-Warnung für {self.family.child_name}**\n\n"
             f"• **Chat / Raum:** {info.display_name} ({info.chat_type_label_de})\n"
@@ -424,6 +451,7 @@ class FamilyObserver:
             f"**KI-Einschätzung:**\n{result.summary_de}\n\n"
             f"**Relevante Textauszüge (Belege):**\n{excerpts_block}\n\n"
             f"💡 **Empfehlung für Eltern:**\n{result.parent_advice_de}"
+            f"{cooldown_note}"
         )
         await self.bot_service.send_parent_message(self.family, msg)
 

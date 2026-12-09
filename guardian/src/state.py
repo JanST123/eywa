@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional
 import aiosqlite
@@ -163,3 +163,33 @@ class StateStore:
                 (key, value),
             )
             await db.commit()
+
+    async def set_room_alert_timestamp(
+        self,
+        family_id: str,
+        room_id: str,
+        timestamp: Optional[datetime] = None,
+    ) -> None:
+        ts = timestamp or datetime.now(timezone.utc)
+        await self.set_kv(f"alert_cooldown:{family_id}:{room_id}", ts.isoformat())
+
+    async def get_room_alert_cooldown_until(
+        self,
+        family_id: str,
+        room_id: str,
+        cooldown_days: int,
+    ) -> Optional[datetime]:
+        """Returns the UTC datetime until which alerts for this room are paused, or None if active."""
+        if cooldown_days <= 0:
+            return None
+        raw = await self.get_kv(f"alert_cooldown:{family_id}:{room_id}")
+        if not raw:
+            return None
+        try:
+            last_alert = datetime.fromisoformat(raw)
+        except ValueError:
+            return None
+        cooldown_until = last_alert + timedelta(days=cooldown_days)
+        if datetime.now(timezone.utc) < cooldown_until:
+            return cooldown_until
+        return None
