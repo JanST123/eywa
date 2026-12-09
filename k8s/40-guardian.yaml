@@ -31,6 +31,8 @@ spec:
         app.kubernetes.io/name: eywa-guardian
         app.kubernetes.io/part-of: eywa
     spec:
+      securityContext:
+        fsGroup: 1000
       containers:
         - name: guardian
           image: ghcr.io/janst123/eywa-guardian:latest
