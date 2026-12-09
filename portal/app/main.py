@@ -8,13 +8,15 @@ import hmac
 import io
 import logging
 import os
+from pathlib import Path
 import re
 import secrets
 from typing import Any, Dict, Optional
 
 import asyncpg
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import httpx
 from itsdangerous import BadSignature, URLSafeTimedSerializer
@@ -46,7 +48,9 @@ INVITE_CODES = {
 }
 
 serializer = URLSafeTimedSerializer(SESSION_SECRET, salt="eywa-session")
-templates = Jinja2Templates(directory="/app/app/templates")
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+DEV_PREVIEW = os.environ.get("DEV_PREVIEW", "").lower() in ("1", "true", "yes")
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS families (
@@ -83,6 +87,13 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Eywa — Privacy-First Child Safety Messenger", lifespan=lifespan)
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon_redirect():
+    return FileResponse(str(STATIC_DIR / "favicon.svg"), media_type="image/svg+xml")
 
 
 def hash_password(password: str) -> str:
@@ -386,16 +397,27 @@ async def logout():
 @app.get("/dashboard", response_class=HTMLResponse)
 async def dashboard(request: Request):
     family = await get_current_family(request)
-    if not family:
-        return RedirectResponse(url="/login", status_code=303)
-
     onboarding_pws = None
-    pw_cookie = request.cookies.get("eywa_onboarding_pw")
-    if pw_cookie:
-        try:
-            onboarding_pws = serializer.loads(pw_cookie, max_age=60 * 30)
-        except BadSignature:
-            onboarding_pws = None
+    if not family and DEV_PREVIEW:
+        family = {
+            "id": "fam_preview",
+            "email": "eltern@beispiel.de",
+            "parent_user_id": "@eltern_anna_a1b2:eywa.chat",
+            "child_user_id": "@kind_anna_a1b2:eywa.chat",
+            "child_name": "Anna",
+            "child_age": 12,
+            "whatsapp_connected": False,
+        }
+        onboarding_pws = {"parent_pw": "DemoEltern123!", "child_pw": "DemoKind456!"}
+    elif not family:
+        return RedirectResponse(url="/login", status_code=303)
+    else:
+        pw_cookie = request.cookies.get("eywa_onboarding_pw")
+        if pw_cookie:
+            try:
+                onboarding_pws = serializer.loads(pw_cookie, max_age=60 * 30)
+            except BadSignature:
+                onboarding_pws = None
 
     return templates.TemplateResponse(
         request=request,

@@ -1,33 +1,38 @@
 {% extends "base.html" %}
 {% block content %}
-<section style="text-align:center; max-width: 780px; margin: 1.5rem auto 3rem;">
-  <h1 style="font-size: clamp(2rem, 4vw, 2.9rem); line-height: 1.15; margin-bottom: 1rem;">
-    WhatsApp für Kinder — <span style="color: var(--primary);">sicher &amp; mit Privatsphäre.</span>
+<section style="text-align:center; max-width: 820px; margin: 1.2rem auto 3.2rem;">
+  <div class="tag">✨ „Ey WhatsApp!“ — sicher für Kids, entspannt für Eltern</div>
+  <br>
+  <h1 style="font-size: clamp(2rem, 4.5vw, 3.1rem); margin: 0.4rem 0 1.25rem;">
+    WhatsApp für Kinder — sicher &amp; mit Privatsphäre!
   </h1>
-  <p class="muted" style="font-size: 1.15rem; margin-bottom: 1.75rem;">
-    Mit <strong>Eywa</strong> (<em>„Ey WhatsApp!“</em>) chattet dein Kind mit all seinen Klassengruppen und Freunden über <strong>Element X</strong> statt der normalen WhatsApp-App:
+  <p class="muted" style="font-size: 1.15rem; margin: 0 auto 1.9rem; max-width: 700px;">
+    Mit <strong>eywa!</strong> chattet dein Kind mit all seinen Klassengruppen und Freunden über <strong>Element X</strong> statt der normalen WhatsApp-App:
     <strong>keine WhatsApp-Kanäle, keine unbekannten Anrufe</strong> — und eine KI warnt dich nur bei echten Gefahren, ohne dass du ganze Chats mitlesen musst.
   </p>
-  <div style="display:flex; gap:0.85rem; justify-content:center; flex-wrap:wrap;">
-    <a href="/register" class="btn btn-primary">🚀 Kostenlos registrieren (Beta)</a>
-    <a href="#selfhosting" class="btn btn-outline">🏠 Selbst hosten (Open Source)</a>
+  <div style="display:flex; gap:0.9rem; justify-content:center; flex-wrap:wrap;">
+    <a href="/register" class="btn btn-primary" style="font-size:1.05rem; padding:0.85rem 1.5rem;">🚀 Kostenlos starten (Beta)</a>
+    <a href="#selfhosting" class="btn btn-secondary" style="font-size:1.05rem; padding:0.85rem 1.5rem;">🏠 Selbst hosten (Open Source)</a>
   </div>
 </section>
 
-<section id="so-funktionierts" class="grid grid-3" style="margin-bottom: 3rem;">
-  <div class="card">
-    <h3>🔔 Neue Kontakte &amp; Gruppen</h3>
+<section id="so-funktionierts" class="grid grid-3" style="margin-bottom: 2.8rem;">
+  <div class="card card-pink">
+    <div class="tag">NEUE KONTAKTE</div>
+    <h3>🔔 Sofort-Info bei neuen Chats</h3>
     <p class="muted">
       Sobald dein Kind einen neuen WhatsApp-Kontakt anschreibt oder einer neuen Gruppe beitritt, meldet der Eywa-Bot dir Name &amp; Typ des Chats — ganz ohne Nachrichteninhalte.
     </p>
   </div>
-  <div class="card">
-    <h3>🧠 KI-Schutz im Arbeitsspeicher</h3>
+  <div class="card card-orange">
+    <div class="tag" style="background: var(--pink);">KI-SCHUTZ IM RAM</div>
+    <h3>🧠 Schutz statt Überwachung</h3>
     <p class="muted">
       Unsere KI prüft Nachrichten flüchtig im RAM auf <strong>Cybermobbing, Cybergrooming, sexuelle Inhalte, Gewalt oder Illegales</strong>. Harmloser Smalltalk wird ignoriert.
     </p>
   </div>
   <div class="card">
+    <div class="tag">WENIGER STRESS</div>
     <h3>🚫 Keine Kanäle &amp; keine Anrufe</h3>
     <p class="muted">
       Da dein Kind <strong>Element X</strong> statt WhatsApp nutzt, funktionieren weder WhatsApp-Kanäle noch unbekannte WhatsApp-Anrufe — deutlich weniger Ablenkung und Risiko.
@@ -36,6 +41,7 @@
 </section>
 
 <section class="card" style="margin-bottom: 2.5rem;">
+  <div class="tag">QUICKSTART</div>
   <h2>📱 In 3 Schritten eingerichtet</h2>
   <div class="grid grid-3" style="margin-top: 1rem;">
     <div>
@@ -57,8 +63,9 @@
   </div>
 </section>
 
-<section id="selfhosting" class="card" style="background: #f8fafc;">
-  <h2>🏠 Für Datenschutz-Profis: 100 % Open Source &amp; Self-Hosting</h2>
+<section id="selfhosting" class="card card-orange">
+  <div class="tag" style="background: var(--pink);">OPEN SOURCE · MIT</div>
+  <h2>🏠 Für Datenschutz-Profis: 100 % Self-Hosting</h2>
   <p class="muted">
     Eywa ist vollständig Open Source (MIT-Lizenz). Wenn du maximale Kontrolle über deine Daten möchtest, kannst du den gesamten Stack (Matrix Synapse + WhatsApp-Bridge + Eywa-Guardian) in wenigen Minuten auf deinem eigenen Server betreiben.
   </p>
