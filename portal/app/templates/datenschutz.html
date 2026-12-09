@@ -2,31 +2,52 @@
 {% block title %}Datenschutzerklärung — eywa.chat{% endblock %}
 {% block content %}
 <div class="card">
-  <h1 style="margin-top:0;">Datenschutzerklärung &amp; Transparenz (eywa.chat)</h1>
-  <p class="muted">Uns ist maximale Ehrlichkeit wichtig, gerade weil es um die Kommunikation von Kindern geht.</p>
+  <h1 style="margin-top:0;">Datenschutzerklärung (eywa.chat)</h1>
+  <p class="muted">Uns ist maximale Ehrlichkeit und einfache Sprache wichtig — gerade weil es um die Kommunikation von Kindern geht.</p>
 
-  <h3>1. Verschlüsselung &amp; was auf unserem Server liegt</h3>
-  <ul>
-    <li><strong>Ende-zu-Ende-verschlüsselte Speicherung (E2BE):</strong> Alle WhatsApp-Bridge-Räume auf <code>eywa.chat</code> sind standardmäßig mit <strong>Megolm (AES-256)</strong> verschlüsselt. Sowohl Textnachrichten in unserer PostgreSQL-Datenbank als auch hochgeladene Medienanhänge (Bilder, Sprachnachrichten, Videos) im Synapse-<code>media_store</code> liegen <strong>ausschließlich verschlüsselt</strong> auf der Festplatte.</li>
-    <li><strong>Keine Schlüssel-Speicherung auf der Bridge:</strong> Unsere WhatsApp-Bridge löscht verwendete Raumschlüssel sofort nach der Zustellung (<code>delete_keys</code>). Die Schlüssel zum Entschlüsseln vergangener Chats und Medien liegen nur auf dem Gerät des Kindes (Element X). Zusätzlich werden verschlüsselte Medienanhänge nach <strong>7 Tagen</strong> automatisch vom Server gelöscht.</li>
-    <li><strong>Flüchtige Verarbeitung im Arbeitsspeicher (RAM):</strong> Technisch bedingt entschlüsseln die WhatsApp-Bridge (zur Übersetzung zwischen WhatsApp und Matrix) sowie der Eywa-Schutzdienst (zur KI-Prüfung) neue Nachrichten für kurze Zeit ausschließlich im flüchtigen Arbeitsspeicher (RAM), ohne Klartext auf der Festplatte zu speichern.</li>
-    <li><strong>Strikte Trennung zwischen Familien:</strong> Föderation nach außen sowie das Matrix-Benutzerverzeichnis sind komplett deaktiviert. Familie A kann Familie B weder suchen, sehen noch kontaktieren.</li>
-  </ul>
-
-  <h3>2. KI-Sicherheitsprüfung (Google Gemini API)</h3>
-  <ul>
-    <li>Nachrichten werden vom Schutz-Dienst ausschließlich flüchtig im Arbeitsspeicher (RAM) gepuffert.</li>
-    <li>Vor jedem KI-Aufruf werden echte Namen und Telefonnummern lokal durch neutrale Platzhalter (<code>Kind</code>, <code>Teilnehmer_1</code>, ...) ersetzt.</li>
-    <li>Jeder Aufruf an die Google Gemini API erfolgt zwingend mit <code>store=False</code> (Opt-out aus der serverseitigen Interaktionsspeicherung).</li>
-  </ul>
-
-  <h3>3. Self-Hosting für 100 % Eigenkontrolle</h3>
-  <p class="muted">
-    Wenn du nicht möchtest, dass Nachrichten über unseren Server laufen, kannst du den gesamten Open-Source-Stack selbst auf deinem eigenen Server betreiben:
-    <a href="https://github.com/JanST123/eywa" target="_blank" rel="noopener">github.com/JanST123/eywa</a>.
+  <h3>1. Wer ist verantwortlich?</h3>
+  <p>
+    Verantwortlich im Sinne der DSGVO ist:<br>
+    <strong>Jan Stuhlmann</strong>, c/o IP-Management #7705, Ludwig-Erhard-Str. 18, 20459 Hamburg<br>
+    E-Mail: <a href="mailto:ey@eywa.chat">ey@eywa.chat</a>
   </p>
 
-  <h3>4. Löschung</h3>
-  <p class="muted">Du kannst dein Familien-Konto und die WhatsApp-Verbindung jederzeit mit einem Klick im Dashboard löschen.</p>
+  <h3>2. Welche Daten wir verarbeiten — und warum</h3>
+  <ul>
+    <li><strong>Dein Eltern-Konto:</strong> Bei der Registrierung speichern wir deine E-Mail-Adresse, dein sicher gehashtes Passwort sowie Vornamen und Alter deines Kindes, um eure Matrix-Konten anzulegen und die KI-Einschätzung altersgerecht einzustellen (Rechtsgrundlage: Art. 6 Abs. 1 lit. b &amp; lit. a i. V. m. Art. 8 DSGVO).</li>
+    <li><strong>Nur technisch notwendige Cookies:</strong> Wir setzen ausschließlich verschlüsselte Login-Cookies (<code>eywa_session</code>) ein, damit du angemeldet bleibst (§ 25 Abs. 2 Nr. 2 TDDDG). Es gibt <strong>kein Tracking, keine Werbung und keine Google-Fonts-Anfragen</strong>.</li>
+    <li><strong>Cloudflare &amp; Hosting:</strong> Zum Schutz vor Angriffen und für schnelle, verschlüsselte Verbindungen läuft der Datenverkehr über <strong>Cloudflare</strong> (USA, zertifiziert nach dem EU-US Data Privacy Framework; Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO). Unsere eigenen Server stehen in Deutschland/EU.</li>
+  </ul>
+
+  <h3>3. Verschlüsselung &amp; was auf unserem Server liegt</h3>
+  <ul>
+    <li><strong>Ende-zu-Ende-verschlüsselte Speicherung (E2BE):</strong> Alle WhatsApp-Bridge-Räume auf <code>eywa.chat</code> sind standardmäßig mit <strong>Megolm (AES-256)</strong> verschlüsselt. Textnachrichten in unserer Datenbank liegen <strong>ausschließlich verschlüsselt</strong> auf der Festplatte.</li>
+    <li><strong>Keine Schlüssel-Speicherung &amp; Direct Media:</strong> Unsere WhatsApp-Bridge löscht verwendete Raumschlüssel sofort nach der Zustellung (<code>delete_keys</code>) und lädt Medien erst bei Bedarf direkt von WhatsApp nach (<code>direct_media</code>). Eventuell zwischengespeicherte verschlüsselte Medien werden spätestens nach <strong>7 Tagen</strong> automatisch gelöscht.</li>
+    <li><strong>Flüchtige Verarbeitung im Arbeitsspeicher (RAM):</strong> Technisch bedingt entschlüsseln die WhatsApp-Bridge (zur Übersetzung zwischen WhatsApp und Matrix) sowie der Eywa-Schutzdienst (zur KI-Prüfung) neue Nachrichten für kurze Zeit ausschließlich im flüchtigen Arbeitsspeicher (RAM), ohne Klartext auf der Festplatte zu speichern.</li>
+    <li><strong>Strikte Trennung zwischen Familien:</strong> Externe Matrix-Föderation und das Benutzerverzeichnis sind deaktiviert. Familie A kann Familie B weder suchen, sehen noch kontaktieren.</li>
+  </ul>
+
+  <h3>4. KI-Sicherheitsprüfung (Google Gemini API)</h3>
+  <ul>
+    <li>Nachrichten werden vom Schutz-Dienst ausschließlich flüchtig im RAM gepuffert.</li>
+    <li>Vor jedem KI-Aufruf ersetzen wir echte Namen und Telefonnummern lokal durch neutrale Platzhalter (<code>Kind</code>, <code>Teilnehmer_1</code>, ...).</li>
+    <li>Die anonymisierten Ausschnitte werden über die <strong>Google Gemini API</strong> (Google Ireland Ltd. / Google LLC, EU-US Data Privacy Framework) mit ausdrücklich gesetztem <code>store=False</code> geprüft, sodass keine serverseitige Speicherung der Interaktion erfolgt (Rechtsgrundlage: Art. 6 Abs. 1 lit. a &amp; b DSGVO).</li>
+  </ul>
+
+  <h3>5. Speicherdauer &amp; Löschung</h3>
+  <p class="muted">
+    Dein Familien-Konto bleibt gespeichert, solange du Eywa nutzt. Du kannst dein Konto und die WhatsApp-Verbindung jederzeit mit <strong>einem Klick im Dashboard</strong> (oder per E-Mail an <a href="mailto:ey@eywa.chat">ey@eywa.chat</a>) sofort löschen.
+  </p>
+
+  <h3>6. Deine Rechte nach der DSGVO</h3>
+  <p class="muted">
+    Du hast jederzeit das Recht auf <strong>Auskunft</strong> (Art. 15), <strong>Berichtigung</strong> (Art. 16), <strong>Löschung</strong> (Art. 17), <strong>Einschränkung der Verarbeitung</strong> (Art. 18), <strong>Datenübertragbarkeit</strong> (Art. 20) sowie das Recht, eine erteilte <strong>Einwilligung jederzeit zu widerrufen</strong> (Art. 7 Abs. 3 DSGVO). Schreib uns dazu einfach an <a href="mailto:ey@eywa.chat">ey@eywa.chat</a>. Zudem hast du das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren (z. B. beim Hamburgischen Beauftragten für Datenschutz und Informationsfreiheit, Art. 77 DSGVO).
+  </p>
+
+  <h3>7. Self-Hosting für 100 % Eigenkontrolle</h3>
+  <p class="muted">
+    Wenn du nicht möchtest, dass Daten über unseren Server laufen, kannst du den gesamten Open-Source-Stack selbst auf deinem eigenen Server betreiben:
+    <a href="https://github.com/JanST123/eywa" target="_blank" rel="noopener">github.com/JanST123/eywa</a>.
+  </p>
 </div>
 {% endblock %}
