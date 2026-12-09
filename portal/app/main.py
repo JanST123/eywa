@@ -70,6 +70,10 @@ CREATE TABLE IF NOT EXISTS families (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE families ADD COLUMN IF NOT EXISTS feedback_opt_in BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS portal_state (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 db_pool: Optional[asyncpg.Pool] = None
@@ -126,7 +130,7 @@ def qr_to_svg(data: str) -> str:
     return buf.getvalue().decode("utf-8")
 
 
-async def register_matrix_user(username: str, password: str) -> Dict[str, Any]:
+async def register_matrix_user(username: str, password: str, admin: bool = False) -> Dict[str, Any]:
     if not SYNAPSE_SHARED_SECRET:
         raise RuntimeError("SYNAPSE_REGISTRATION_SHARED_SECRET ist nicht konfiguriert.")
     async with httpx.AsyncClient(timeout=20.0) as client:
@@ -141,7 +145,7 @@ async def register_matrix_user(username: str, password: str) -> Dict[str, Any]:
         mac.update(b"\x00")
         mac.update(password.encode("utf-8"))
         mac.update(b"\x00")
-        mac.update(b"notadmin")
+        mac.update(b"admin" if admin else b"notadmin")
 
         resp = await client.post(
             f"{MATRIX_HOMESERVER_URL}/_synapse/admin/v1/register",
@@ -149,12 +153,46 @@ async def register_matrix_user(username: str, password: str) -> Dict[str, Any]:
                 "nonce": nonce,
                 "username": username,
                 "password": password,
-                "admin": False,
+                "admin": admin,
                 "mac": mac.hexdigest(),
             },
         )
         resp.raise_for_status()
         return resp.json()
+
+
+async def get_synapse_admin_token() -> str:
+    """Returns a cached Synapse admin access_token, registering @eywa-admin once if needed."""
+    if not db_pool:
+        raise RuntimeError("Datenbank nicht verfügbar.")
+    row = await db_pool.fetchrow("SELECT value FROM portal_state WHERE key = 'synapse_admin_token'")
+    if row and row["value"]:
+        return row["value"]
+
+    admin_pw = secrets.token_urlsafe(32)
+    reg = await register_matrix_user("eywa-admin", admin_pw, admin=True)
+    token = reg["access_token"]
+    await db_pool.execute(
+        """
+        INSERT INTO portal_state (key, value) VALUES ('synapse_admin_token', $1)
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+        """,
+        token,
+    )
+    logger.info("Interner Synapse-Admin-Account @eywa-admin:%s erfolgreich initialisiert.", MATRIX_DOMAIN)
+    return token
+
+
+async def reset_matrix_password(user_id: str, new_password: str) -> None:
+    """Resets a Matrix user's password via Synapse Admin API without logging out existing observer devices."""
+    admin_token = await get_synapse_admin_token()
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        resp = await client.post(
+            f"{MATRIX_HOMESERVER_URL}/_synapse/admin/v1/reset_password/{user_id}",
+            headers={"Authorization": f"Bearer {admin_token}"},
+            json={"new_password": new_password, "logout_devices": False},
+        )
+        resp.raise_for_status()
 
 
 async def login_matrix_observer(user_id: str, password: str) -> Dict[str, str]:
@@ -534,6 +572,59 @@ async def whatsapp_qr_wait(request: Request) -> JSONResponse:
             "svg": svg,
         }
     )
+
+
+@app.post("/account/reset-matrix-password")
+async def reset_matrix_password_route(
+    request: Request,
+    target: str = Form(...),
+):
+    """Generates a new Matrix password for either the parent or child account."""
+    family = await get_current_family(request)
+    if not family:
+        return RedirectResponse(url="/login", status_code=303)
+
+    if target == "parent":
+        user_id = family["parent_user_id"]
+    elif target == "child":
+        user_id = family["child_user_id"]
+    else:
+        raise HTTPException(status_code=400, detail="Ungültiges Zielkonto.")
+
+    new_pw = secrets.token_urlsafe(12)
+    try:
+        await reset_matrix_password(user_id, new_pw)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Fehler beim Zurücksetzen des Matrix-Passworts für %s: %s", user_id, exc)
+        raise HTTPException(status_code=502, detail=f"Passwort konnte nicht zurückgesetzt werden: {exc}")
+
+    # Preserve the other password if still present in onboarding cookie
+    existing_pws: Dict[str, str] = {}
+    pw_cookie = request.cookies.get("eywa_onboarding_pw")
+    if pw_cookie:
+        try:
+            existing_pws = serializer.loads(pw_cookie, max_age=60 * 30)
+        except BadSignature:
+            existing_pws = {}
+
+    if target == "parent":
+        existing_pws["parent_pw"] = new_pw
+    else:
+        existing_pws["child_pw"] = new_pw
+    existing_pws["reset_notice"] = (
+        f"Neues Passwort für {'deinen Eltern-Account' if target == 'parent' else family['child_name'] + 's Account'} wurde erstellt!"
+    )
+
+    resp = RedirectResponse(url="/dashboard", status_code=303)
+    resp.set_cookie(
+        "eywa_onboarding_pw",
+        serializer.dumps(existing_pws),
+        httponly=True,
+        samesite="lax",
+        secure=True,
+        max_age=60 * 30,
+    )
+    return resp
 
 
 @app.post("/account/delete")

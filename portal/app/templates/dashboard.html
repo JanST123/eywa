@@ -13,32 +13,49 @@
 
 {% if onboarding_pws %}
 <div class="alert alert-success">
-  <strong>🎉 Deine Matrix-Accounts auf <code>{{ domain }}</code> wurden erstellt!</strong><br>
-  Bitte notiere dir diese einmalig angezeigten Element-X-Zugangsdaten (werden nach 30 Minuten automatisch aus dieser Ansicht entfernt):
+  {% if onboarding_pws.reset_notice %}
+    <strong>🔑 {{ onboarding_pws.reset_notice }}</strong><br>
+    Bitte notiere dir das neue Passwort unten (wird aus Sicherheitsgründen nach 30 Minuten wieder ausgeblendet). Bestehende Geräte bleiben angemeldet.
+  {% else %}
+    <strong>🎉 Deine Matrix-Accounts auf <code>{{ domain }}</code> wurden erstellt!</strong><br>
+    Bitte notiere dir diese einmalig angezeigten Element-X-Zugangsdaten (werden nach 30 Minuten automatisch aus dieser Ansicht entfernt):
+  {% endif %}
 </div>
 {% endif %}
 
 <div class="grid grid-2" style="margin-bottom:1.5rem;">
   <div class="card">
-    <h2 style="margin-top:0;">1. Element X Zugangsdaten</h2>
+    <h2 style="margin-top:0;">1. Element X &amp; Browser-Zugangsdaten</h2>
     <p class="muted">Server-Adresse in <strong>Element X</strong>: <code>{{ domain }}</code></p>
     <div style="background:#f8fafc; padding:0.9rem; border-radius:10px; margin-bottom:0.85rem; border:1.5px solid var(--ink);">
       <strong>👨‍👩‍👧 Eltern-Account (für Warnungen &amp; <code>!summary</code>):</strong><br>
       Benutzer: <code>{{ family.parent_user_id }}</code><br>
-      {% if onboarding_pws %}Passwort: <code>{{ onboarding_pws.parent_pw }}</code><br>{% endif %}
-      <div style="margin-top:0.75rem;">
+      {% if onboarding_pws and onboarding_pws.parent_pw %}Passwort: <code>{{ onboarding_pws.parent_pw }}</code><br>{% endif %}
+      <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.75rem;">
         <a href="https://chat.eywa.chat" target="_blank" rel="noopener" class="btn btn-secondary" style="width:100%;">
           💬 Direkt im Browser öffnen (chat.eywa.chat)
         </a>
-        <div class="muted" style="font-size:0.82rem; margin-top:0.45rem;">
+        <form method="post" action="/account/reset-matrix-password" onsubmit="return confirm('Neues Passwort für deinen Eltern-Account generieren?');">
+          <input type="hidden" name="target" value="parent">
+          <button type="submit" class="btn btn-outline" style="width:100%; font-size:0.88rem; padding:0.5rem 0.9rem;">
+            🔑 Neues Eltern-Passwort generieren
+          </button>
+        </form>
+        <div class="muted" style="font-size:0.82rem;">
           ⚠️ <strong>Hinweis:</strong> Im Browser (Element Web) gibt es <strong>keine Push-Benachrichtigungen</strong> auf dem Smartphone, wenn der Tab geschlossen ist. Für sofortige Push-Warnungen empfehlen wir die Element-X-App.
         </div>
       </div>
     </div>
-    <div style="background:#f8fafc; padding:0.9rem; border-radius:10px;">
+    <div style="background:#f8fafc; padding:0.9rem; border-radius:10px; border:1.5px solid var(--ink);">
       <strong>🧒 Kinder-Account ({{ family.child_name }} — ersetzt WhatsApp):</strong><br>
       Benutzer: <code>{{ family.child_user_id }}</code><br>
-      {% if onboarding_pws %}Passwort: <code>{{ onboarding_pws.child_pw }}</code>{% endif %}
+      {% if onboarding_pws and onboarding_pws.child_pw %}Passwort: <code>{{ onboarding_pws.child_pw }}</code><br>{% endif %}
+      <form method="post" action="/account/reset-matrix-password" style="margin-top:0.65rem;" onsubmit="return confirm('Neues Passwort für {{ family.child_name }}s Account generieren?');">
+        <input type="hidden" name="target" value="child">
+        <button type="submit" class="btn btn-outline" style="width:100%; font-size:0.88rem; padding:0.5rem 0.9rem;">
+          🔑 Neues Kinder-Passwort generieren
+        </button>
+      </form>
     </div>
     <p class="muted" style="font-size:0.88rem; margin-top:0.85rem;">
       Empfohlener Client: <a href="https://apps.apple.com/app/element-x-secure-chat-call/id1631335820" target="_blank" rel="noopener">Element X (iOS)</a> ·
