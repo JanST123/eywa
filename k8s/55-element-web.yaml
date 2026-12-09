@@ -72,9 +72,13 @@ spec:
         app.kubernetes.io/name: element-web
         app.kubernetes.io/part-of: eywa
     spec:
+      enableServiceLinks: false
       containers:
         - name: element-web
           image: vectorim/element-web:latest
+          env:
+            - name: ELEMENT_WEB_PORT
+              value: "80"
           ports:
             - containerPort: 80
               name: http
