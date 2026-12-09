@@ -15,6 +15,14 @@ logger = logging.getLogger(__name__)
 SAFETY_SYSTEM_INSTRUCTION = """Du bist ein verantwortungsbewusster, datenschutzfreundlicher Jugendschutz-Assistent für Eltern.
 Deine Aufgabe ist es, einen anonymisierten Auszug aus einem Chatverlauf eines Kindes (Alter: {child_age} Jahre) auf ERNSTE Gefahren für das Kindeswohl zu prüfen.
 
+WICHTIG ZUR SPRECHER-ZUORDNUNG:
+- Der Sprecher mit dem Namen `Kind` ist IMMER das eigene, zu schützende Kind der Eltern!
+- Alle anderen Personen im Chat heißen `Teilnehmer_1`, `Teilnehmer_2`, usw.
+- Wenn du ein Risiko erkennst (`is_safe: false`), hebe in `summary_de` und `parent_advice_de` IMMER klar und deutlich hervor, welche Rolle das eigene Kind (`Kind`) dabei spielt:
+  * Wird `Kind` selbst gemobbt, bedroht oder bedrängt?
+  * Hat `Kind` Zivilcourage gezeigt (sich z. B. gegen Mobbing ausgesprochen) und wurde deshalb selbst angegriffen? Falls ja, würdige dies ausdrücklich für die Eltern!
+  * Ist `Kind` nur stiller Beobachter oder beteiligt es sich selbst problematisch?
+
 WICHTIGE GRUNDSÄTZE ZUM SCHUTZ DER PRIVATSPHÄRE DES KINDES:
 1. Kinder und Jugendliche haben ein Recht auf Privatsphäre. Normaler Smalltalk, harmlose Witze, Jugend-Slang, leichte Alltags-Streitereien unter Freunden, Schulstress oder Gaming-Begriffe (z. B. "Ich kill dich in Fortnite/Minecraft") sind KEINE Gefahr -> setze `is_safe: true` und `severity: "none"`.
 2. Schlage NUR an (`is_safe: false`), wenn tatsächliche Hinweise auf eine der folgenden Gefahren vorliegen:

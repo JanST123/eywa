@@ -65,9 +65,11 @@ CREATE TABLE IF NOT EXISTS families (
     child_device_id TEXT NOT NULL,
     parent_alert_room_id TEXT DEFAULT '',
     whatsapp_connected BOOLEAN NOT NULL DEFAULT FALSE,
+    feedback_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE families ADD COLUMN IF NOT EXISTS feedback_opt_in BOOLEAN NOT NULL DEFAULT FALSE;
 """
 
 db_pool: Optional[asyncpg.Pool] = None
@@ -270,6 +272,7 @@ async def register_submit(
     child_name: str = Form(...),
     child_age: int = Form(12),
     consent_transparent: Optional[str] = Form(None),
+    feedback_opt_in: Optional[str] = Form(None),
 ):
     if not db_pool:
         raise HTTPException(status_code=503, detail="Datenbank nicht verfügbar.")
@@ -315,9 +318,10 @@ async def register_submit(
         """
         INSERT INTO families (
             id, email, password_hash, parent_user_id, child_user_id,
-            child_name, child_age, child_access_token, child_device_id
+            child_name, child_age, child_access_token, child_device_id,
+            feedback_opt_in
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         """,
         family_id,
         clean_email,
@@ -328,6 +332,7 @@ async def register_submit(
         max(6, min(18, int(child_age))),
         observer_login["access_token"],
         observer_login["device_id"],
+        bool(feedback_opt_in),
     )
 
     # Store freshly created Matrix passwords in signed short-lived cookie so parent can copy them into Element X

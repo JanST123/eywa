@@ -149,7 +149,7 @@ class FamilyObserver:
             self.buffers[room_id] = RoomMessageBuffer(
                 room_id=room_id,
                 child_user_id=self.family.child.user_id,
-                child_label=self.family.child_name,
+                child_label="Kind",
                 max_context_messages=self.app_config.analysis.context_window_messages,
             )
         return self.buffers[room_id]

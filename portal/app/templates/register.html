@@ -25,10 +25,17 @@
     <label for="child_age">Alter des Kindes (hilft der KI bei altersgerechter Einschätzung)</label>
     <input id="child_age" name="child_age" type="number" min="6" max="18" value="12" required>
 
-    <label style="display:flex; gap:0.6rem; align-items:flex-start; font-weight:400; margin-bottom:1.2rem;">
+    <label style="display:flex; gap:0.6rem; align-items:flex-start; font-weight:400; margin-bottom:0.85rem;">
       <input type="checkbox" name="consent_transparent" value="1" required style="margin-top:0.3rem;">
       <span class="muted">
         Ich bestätige, dass ich erziehungsberechtigt bin, die <a href="/datenschutz" target="_blank">Datenschutzerklärung</a> sowie den <a href="/haftungsausschluss" target="_blank">Haftungsausschluss</a> gelesen habe und Eywa offen mit meinem Kind bespreche (keine heimliche Überwachung).
+      </span>
+    </label>
+
+    <label style="display:flex; gap:0.6rem; align-items:flex-start; font-weight:400; margin-bottom:1.25rem;">
+      <input type="checkbox" name="feedback_opt_in" value="1" style="margin-top:0.3rem;">
+      <span class="muted">
+        <em>(Optional)</em> Ja, ihr dürft mir gelegentlich eine kurze E-Mail für Beta-Feedback oder wichtige Updates zu Eywa senden. Meine Einwilligung kann ich jederzeit per E-Mail widerrufen.
       </span>
     </label>
 
