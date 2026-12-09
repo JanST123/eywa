@@ -239,6 +239,16 @@ async def legal_page(request: Request):
     )
 
 
+@app.get("/haftungsausschluss", response_class=HTMLResponse)
+async def disclaimer_page(request: Request):
+    family = await get_current_family(request)
+    return templates.TemplateResponse(
+        request=request,
+        name="haftungsausschluss.html",
+        context={"family": family, "domain": MATRIX_DOMAIN},
+    )
+
+
 @app.get("/register", response_class=HTMLResponse)
 async def register_form(request: Request):
     family = await get_current_family(request)

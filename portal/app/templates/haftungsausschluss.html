@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Haftungsausschluss — eywa.chat{% endblock %}
+{% block content %}
+<div class="card">
+  <h1 style="margin-top:0;">Haftungsausschluss &amp; Nutzungshinweise</h1>
+  <p class="muted">
+    <strong>eywa.chat</strong> ist ein kostenloses, nicht-kommerzielles Open-Source-Projekt im Beta-Stadium. Bitte lies diese Hinweise sorgfältig, bevor du den Dienst nutzt.
+  </p>
+
+  <h3>1. Kein Ersatz für die elterliche Aufsichtspflicht</h3>
+  <p>
+    Eywa ist ein rein ergänzendes technisches Hilfsmittel zur Unterstützung von Eltern. Der Dienst <strong>ersetzt ausdrücklich nicht</strong> die elterliche Aufsichtspflicht, Medienbegleitung oder das offene Gespräch mit deinem Kind. Die Verantwortung für die Mediennutzung des Kindes verbleibt vollständig bei den Erziehungsberechtigten.
+  </p>
+
+  <h3>2. Keine Gewähr für die KI-Gefahrenerkennung</h3>
+  <p>
+    Die automatische Inhaltsprüfung basiert auf Künstlicher Intelligenz (Google Gemini) und ist technisch bedingt niemals fehlerfrei.
+  </p>
+  <ul>
+    <li><strong>Keine Garantie auf Erkennung:</strong> Wir übernehmen ausdrücklich <strong>keine Gewähr und keine Haftung</strong> dafür, dass problematische, jugendgefährdende oder strafbare Inhalte (z. B. Cybermobbing, Cybergrooming, sexuelle/explizite Inhalte, Selbstgefährdung, Gewaltandrohungen oder illegale Aktivitäten) erkannt, vollständig erfasst oder rechtzeitig gemeldet werden.</li>
+    <li><strong>Technische Grenzen:</strong> Bestimmte Inhalte (z. B. Bilder, Videos, Sticker, Sprachnachrichten, verschlüsselte/nicht entschlüsselbare Ereignisse oder mehrdeutige Codes/Slang) können gar nicht oder nur eingeschränkt analysiert werden. Ebenso können Fehlalarme auftreten.</li>
+    <li><strong>Benachrichtigungs-Pause:</strong> Nach einer ausgesprochenen Warnung werden automatische Folge-Warnungen für denselben Chat standardmäßig für 14 Tage pausiert, sofern nicht manuell geprüft wird.</li>
+  </ul>
+
+  <h3>3. Datensicherheit, Datenverlust &amp; unbefugter Zugriff (Datenklau)</h3>
+  <p>
+    Wir setzen moderne technische Schutzmaßnahmen ein (u. a. TLS-Verschlüsselung, Ende-zu-Ende-verschlüsselte Speicherung auf dem Server sowie automatische Schlüssellöschung auf der Bridge). Dennoch lässt sich bei internetbasierten Diensten niemals eine absolute Sicherheit garantieren.
+  </p>
+  <p>
+    <strong>Wir übernehmen keine Haftung für Schäden durch unbefugten Zugriff Dritter, Sicherheitslücken, Cyberangriffe, Datenabfluss („Datenklau“) oder Datenverlust</strong>, soweit kein Vorsatz und keine grobe Fahrlässigkeit vorliegen. Eltern mit maximalem Schutzbedarf empfehlen wir ausdrücklich, den offenen Quellcode selbst auf eigener Hardware zu betreiben (<a href="/#selfhosting">Self-Hosting</a>).
+  </p>
+
+  <h3>4. Verfügbarkeit &amp; Drittanbieter (WhatsApp / Meta)</h3>
+  <ul>
+    <li>Es besteht kein Anspruch auf eine bestimmte Verfügbarkeit, Fehlerfreiheit oder dauerhafte Fortführung dieses kostenlosen Dienstes. Der Betrieb kann jederzeit geändert, eingeschränkt oder eingestellt werden.</li>
+    <li>Die Anbindung an WhatsApp erfolgt über eine unabhängige Open-Source-Bridge (<code>mautrix-whatsapp</code>). Es besteht keine Verbindung zu WhatsApp LLC oder Meta Platforms. Wir übernehmen keine Haftung für Funktionsstörungen, Änderungen der WhatsApp-Schnittstelle oder eventuelle Einschränkungen bzw. Sperrungen von WhatsApp-Konten durch den jeweiligen Anbieter.</li>
+  </ul>
+
+  <h3>5. Haftungsbeschränkung &amp; externe Links</h3>
+  <p>
+    Für die unentgeltliche Bereitstellung dieses Dienstes haften wir nach den gesetzlichen Bestimmungen ausschließlich bei <strong>Vorsatz und grober Fahrlässigkeit</strong>. Die gesetzliche Haftung bei Verletzung von Leben, Körper oder Gesundheit sowie nach zwingenden gesetzlichen Vorschriften bleibt unberührt. Eine darüber hinausgehende Haftung – insbesondere für leichte Fahrlässigkeit, nicht erkannte Gefahren, ausgebliebene Benachrichtigungen oder mittelbare Folgeschäden – ist ausgeschlossen.
+  </p>
+  <p class="muted">
+    Für Inhalte externer verlinkter Webseiten (z. B. App-Stores, GitHub, Drittanbieter-Clients) sind ausschließlich deren jeweilige Betreiber verantwortlich.
+  </p>
+</div>
+{% endblock %}
