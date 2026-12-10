@@ -132,7 +132,12 @@ kubectl -n eywa rollout status deployment/element-web --timeout=90s
 | **PostgreSQL Major Upgrades** | Tied to exact PostgreSQL major version (`16.x`). | Portable across PostgreSQL versions (`16` → `17`). |
 | **Restore Speed** | Very fast (volume restore in Longhorn UI). | Fast for small/medium DBs; slower for very large DBs. |
 
-**Recommendation:** Keep Longhorn recurring PVC backups enabled for fast full-cluster disaster recovery **and** run a lightweight nightly `pg_dump` CronJob (stored on a separate backup target or off-cluster S3/R2) for guaranteed logical consistency and single-DB restore capability.
+**Setup in this repo:** In addition to Longhorn recurring PVC backups, `k8s/15-postgres-backup.yaml` deploys a nightly `CronJob` (`postgres-backup`, 02:30 UTC) that dumps `globals.sql.gz` plus per-database compressed dumps (`synapse.dump`, `mautrix_whatsapp.dump`, `eywa_portal.dump`) onto the dedicated `postgres-backups` Longhorn PVC with **14-day retention**.
+
+**Trigger an immediate backup manually:**
+```bash
+kubectl -n eywa create job --from=cronjob/postgres-backup postgres-backup-manual-$(date +%H%M)
+```
 
 ### Manual Per-Database Backup & Restore
 
