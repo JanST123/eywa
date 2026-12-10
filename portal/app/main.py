@@ -154,6 +154,43 @@ def make_slug(name: str) -> str:
     return f"{cleaned}_{secrets.token_hex(3)}"
 
 
+_PASSPHRASE_WORDS = (
+    "adler", "ahorn", "alpen", "ampel", "anker", "apfel", "arena", "atlas",
+    "bach", "ballon", "bambus", "banane", "beere", "berg", "biene", "birke",
+    "birne", "blatt", "blitz", "blume", "boot", "brise", "buche", "burg",
+    "dachs", "delfin", "distel", "donner", "drache", "duene", "eiche", "eichel",
+    "elch", "ente", "erde", "eule", "falke", "farn", "feder", "feld",
+    "fels", "feuer", "fichte", "fisch", "flocke", "fluss", "forelle", "frosch",
+    "fuchs", "funke", "garten", "gecko", "gipfel", "glocke", "gold", "gras",
+    "hafen", "hain", "hase", "heide", "herbst", "himmel", "hirsch", "honig",
+    "igel", "insel", "jade", "jagd", "kabel", "kaktus", "kamel", "kanu",
+    "karpfen", "kater", "katze", "kiefer", "kirsche", "klee", "klippe", "knopf",
+    "koala", "komet", "koralle", "kranich", "kreide", "krone", "kugel", "kupfer",
+    "lachs", "lampe", "laub", "lerche", "licht", "lilie", "linde", "lotus",
+    "luchs", "luft", "mango", "marder", "marmor", "meise", "melone", "meteor",
+    "minze", "mond", "moos", "morgen", "muschel", "nebel", "nest", "norden",
+    "nuss", "oase", "oliven", "opal", "orange", "otter", "palme", "panda",
+    "pappel", "perle", "pfad", "pfeil", "pflaume", "pinie", "planet", "polar",
+    "quarz", "quelle", "rakete", "regen", "reh", "reise", "riff", "robin",
+    "rose", "rubin", "sand", "saphir", "schwan", "see", "segel", "seide",
+    "silber", "sommer", "sonne", "spatz", "specht", "spiegel", "stern", "strand",
+    "sturm", "sueden", "tanne", "taube", "teich", "tiger", "tulpe", "turm",
+    "ufer", "ulme", "vogel", "vulkan", "wald", "walnuss", "wasser", "weide",
+    "welle", "westen", "wiese", "wind", "winter", "wolf", "wolke", "wurzel",
+    "zebra", "zeder", "zitrone", "zweig",
+)
+
+
+def generate_friendly_password() -> str:
+    """Generate an easy-to-type mobile passphrase like 'sonne-rakete-4821'."""
+    w1 = secrets.choice(_PASSPHRASE_WORDS)
+    w2 = secrets.choice(_PASSPHRASE_WORDS)
+    while w2 == w1:
+        w2 = secrets.choice(_PASSPHRASE_WORDS)
+    digits = f"{secrets.randbelow(10000):04d}"
+    return f"{w1}-{w2}-{digits}"
+
+
 def generate_invite_code() -> str:
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     p1 = "".join(secrets.choice(alphabet) for _ in range(4))
@@ -441,8 +478,8 @@ async def register_submit(
     slug = make_slug(child_name)
     parent_localpart = f"eltern_{slug}"
     child_localpart = f"kind_{slug}"
-    parent_matrix_pw = secrets.token_urlsafe(12)
-    child_matrix_pw = secrets.token_urlsafe(12)
+    parent_matrix_pw = generate_friendly_password()
+    child_matrix_pw = generate_friendly_password()
 
     try:
         parent_reg = await register_matrix_user(parent_localpart, parent_matrix_pw)
@@ -868,7 +905,7 @@ async def reset_matrix_password_route(
     else:
         raise HTTPException(status_code=400, detail="Ungültiges Zielkonto.")
 
-    new_pw = secrets.token_urlsafe(12)
+    new_pw = generate_friendly_password()
     try:
         await reset_matrix_password(user_id, new_pw)
     except Exception as exc:  # noqa: BLE001
