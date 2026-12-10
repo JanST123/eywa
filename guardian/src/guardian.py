@@ -38,6 +38,7 @@ from src.analyzer import GeminiSafetyAnalyzer
 from src.bridge_detector import BridgeDetector, BridgedRoomInfo
 from src.buffer import RoomMessageBuffer
 from src.config import AppConfig, FamilyConfig, MatrixAccountConfig
+from src.emailer import EmailNotifier
 from src.models import EphemeralMessage, RiskCategory, SafetyAnalysisResult, SeverityLevel
 from src.sas_verifier import SasVerificationManager
 from src.state import KnownRoomRecord, StateStore
@@ -261,6 +262,12 @@ class FamilyObserver:
             f"💡 *Tipp: Falls das ein Familienmitglied oder vertrauter Kontakt ist, kannst du ihn im Dashboard auf eywa.chat oder mit `!trust {info.display_name}` als vertrauenswürdig markieren.*"
         )
         await self.bot_service.send_parent_message(self.family, msg)
+        if self.family.parent_email and self.bot_service.emailer.enabled:
+            await self.bot_service.emailer.send_new_room_email(
+                to_email=self.family.parent_email,
+                child_name=self.family.child_name,
+                info=info,
+            )
 
     async def on_message_event(self, room: MatrixRoom, event: RoomMessageText | RoomMessageMedia) -> None:
         """Buffers incoming decrypted text/media messages in RAM for periodic safety analysis."""
@@ -477,6 +484,14 @@ class FamilyObserver:
             f"{cooldown_note}"
         )
         await self.bot_service.send_parent_message(self.family, msg)
+        if self.family.parent_email and self.bot_service.emailer.enabled:
+            await self.bot_service.emailer.send_safety_alert_email(
+                to_email=self.family.parent_email,
+                child_name=self.family.child_name,
+                info=info,
+                result=result,
+                cooldown_days=cooldown_days,
+            )
 
     async def fetch_recent_room_messages_anonymized(
         self,
@@ -582,6 +597,9 @@ class MatrixGuardianService:
 
         self.state = StateStore(self.data_dir / "guardian_state.db")
         self.pg_pool = None
+        self.emailer = EmailNotifier.from_env()
+        if self.emailer.enabled:
+            logger.info("SMTP E-Mail-Benachrichtigungen aktiviert (%s:%d).", self.emailer.host, self.emailer.port)
         self.bridge_detector = BridgeDetector(config.bridges)
         self.analyzer = GeminiSafetyAnalyzer(config.gemini)
 

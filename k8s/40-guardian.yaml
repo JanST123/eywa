@@ -90,6 +90,33 @@ spec:
                   key: PORTAL_SESSION_SECRET
             - name: GUARDIAN_INTERNAL_PORT
               value: "8081"
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SMTP_HOST
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SMTP_PORT
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SMTP_USER
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SMTP_PASSWORD
+            - name: SMTP_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SMTP_FROM
+            - name: DASHBOARD_URL
+              value: "https://eywa.chat/dashboard"
           volumeMounts:
             - name: guardian-data
               mountPath: /data

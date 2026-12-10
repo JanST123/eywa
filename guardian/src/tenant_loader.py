@@ -175,7 +175,7 @@ class MultiTenantGuardianRunner:
         assert self.pool is not None
         rows = await self.pool.fetch(
             """
-            SELECT id, parent_user_id, child_user_id, child_name, child_age,
+            SELECT id, email, parent_user_id, child_user_id, child_name, child_age,
                    child_access_token, child_device_id, parent_alert_room_id
             FROM families
             WHERE is_active = TRUE
@@ -196,6 +196,7 @@ class MultiTenantGuardianRunner:
                         device_name="Eywa Child Safety Observer",
                     ),
                     parent_user_ids=[r["parent_user_id"]],
+                    parent_email=r["email"] or "",
                     parent_alert_room_id=r["parent_alert_room_id"] or "",
                 )
             )

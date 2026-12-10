@@ -81,6 +81,7 @@ class FamilyConfig(BaseModel):
     child_age: int = Field(default=12, ge=4, le=18)
     child: MatrixAccountConfig
     parent_user_ids: List[str]
+    parent_email: str = ""
     parent_alert_room_id: str = ""
 
 
