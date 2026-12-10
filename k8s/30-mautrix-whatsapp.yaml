@@ -11,6 +11,8 @@ data:
       browser_name: "Chrome"
       call_start_notices: true
       identity_change_notices: false
+      enable_status_broadcast: false
+      disable_status_broadcast_send: true
 
     bridge:
       command_prefix: "!wa"
