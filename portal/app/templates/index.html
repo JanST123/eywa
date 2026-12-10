@@ -1,65 +1,90 @@
 {% extends "base.html" %}
 {% block content %}
-<section style="text-align:center; max-width: 820px; margin: 1.2rem auto 3.2rem;">
+<section style="text-align:center; max-width: 820px; margin: 1.2rem auto 3rem;">
   <div class="tag">✨ „Ey WhatsApp!“ — sicher für Kids, entspannt für Eltern</div>
   <br>
   <h1 style="font-size: clamp(2rem, 4.5vw, 3.1rem); margin: 0.4rem 0 1.25rem;">
     WhatsApp für Kinder — sicher &amp; mit Privatsphäre!
   </h1>
-  <p class="muted" style="font-size: 1.15rem; margin: 0 auto 1.9rem; max-width: 700px;">
-    Mit <strong>eywa!</strong> chattet dein Kind mit all seinen Klassengruppen und Freunden über <strong>Element X</strong> statt der normalen WhatsApp-App:
-    <strong>keine WhatsApp-Kanäle, keine unbekannten Anrufe</strong> — und eine KI warnt dich nur bei echten Gefahren, ohne dass du ganze Chats mitlesen musst.
+  <p class="muted" style="font-size: 1.15rem; margin: 0 auto 1.9rem; max-width: 720px;">
+    Mit <strong>eywa!</strong> schützt eine KI dein Kind vor <strong>Cybermobbing, Cybergrooming und expliziten Inhalten</strong> — ohne dass du ganze Chats mitlesen musst.
+    Du entscheidest selbst, ob dein Kind <strong>normal in WhatsApp</strong> weiterchattet oder zusätzlich über <strong>Element X</strong> vor WhatsApp-Kanälen &amp; Spam-Anrufen geschützt wird.
   </p>
   <div style="display:flex; gap:0.9rem; justify-content:center; flex-wrap:wrap;">
     <a href="/register" class="btn btn-primary" style="font-size:1.05rem; padding:0.85rem 1.5rem;">🚀 Kostenlos starten (Beta)</a>
-    <a href="#selfhosting" class="btn btn-secondary" style="font-size:1.05rem; padding:0.85rem 1.5rem;">🏠 Selbst hosten (Open Source)</a>
+    <a href="#modi" class="btn btn-secondary" style="font-size:1.05rem; padding:0.85rem 1.5rem;">🛡️ Die 2 Schutz-Modi</a>
+  </div>
+</section>
+
+<section id="modi" style="margin-bottom: 2.8rem;">
+  <h2 style="text-align:center; margin-bottom: 1.25rem;">Zwei Wege — du wählst, was zu eurem Alter passt</h2>
+  <div class="grid grid-2">
+    <div class="card card-orange">
+      <div class="tag">MODUS 1 · 0 NEUE APPS NÖTIG</div>
+      <h3>🌱 Sanfter KI-Schutz (WhatsApp behalten)</h3>
+      <p class="muted">Ideal für ältere Kinder (z. B. 12–16 Jahre) oder zum schnellen Ausprobieren:</p>
+      <ul class="muted" style="padding-left:1.2rem;">
+        <li><strong>Kind chattet ganz normal in WhatsApp weiter</strong> — keine App-Umstellung nötig.</li>
+        <li><strong>Einmal QR-Code auf eywa.chat scannen</strong> — fertig!</li>
+        <li><strong>Eltern brauchen keine App:</strong> Warnungen &amp; neue Kontakte kommen per <strong>E-Mail</strong>, alles Weitere (Vertrauenswürdig-Schalter &amp; Gruppen-Zusammenfassungen) steuerst du im Web-Dashboard.</li>
+      </ul>
+    </div>
+    <div class="card card-pink">
+      <div class="tag" style="background: var(--orange);">MODUS 2 · MAXIMALER SCHUTZ</div>
+      <h3>🛡️ Voll-Schutz (Element X statt WhatsApp)</h3>
+      <p class="muted">Ideal für jüngere Kinder (z. B. 8–12 Jahre) beim ersten Smartphone:</p>
+      <ul class="muted" style="padding-left:1.2rem;">
+        <li><strong>Kind chattet über Element X</strong> (<a href="https://apps.apple.com/app/element-x-secure-chat-call/id1631335820" target="_blank" rel="noopener">iPhone</a> / <a href="https://play.google.com/store/apps/details?id=io.element.android.x" target="_blank" rel="noopener">Android</a>) — alle WhatsApp-Kontakte &amp; Klassengruppen bleiben erreichbar.</li>
+        <li><strong>Keine WhatsApp-Kanäle, kein Status-Spam, keine unbekannten Anrufe</strong> — funktioniert in Element X alles gar nicht erst.</li>
+        <li>Alle KI-Warnungen &amp; E-Mail-Benachrichtigungen laufen genauso vollautomatisch mit.</li>
+      </ul>
+    </div>
   </div>
 </section>
 
 <section id="so-funktionierts" class="grid grid-3" style="margin-bottom: 2.8rem;">
-  <div class="card card-pink">
+  <div class="card">
     <div class="tag">NEUE KONTAKTE</div>
     <h3>🔔 Sofort-Info bei neuen Chats</h3>
     <p class="muted">
-      Sobald dein Kind einen neuen WhatsApp-Kontakt anschreibt oder einer neuen Gruppe beitritt, meldet der Eywa-Bot dir Name &amp; Typ des Chats — ganz ohne Nachrichteninhalte.
-    </p>
-  </div>
-  <div class="card card-orange">
-    <div class="tag" style="background: var(--pink);">KI-SCHUTZ IM RAM</div>
-    <h3>🧠 Schutz statt Überwachung</h3>
-    <p class="muted">
-      Unsere KI prüft Nachrichten flüchtig im RAM auf <strong>Cybermobbing, Cybergrooming, sexuelle Inhalte, Gewalt oder Illegales</strong>. Harmloser Smalltalk wird ignoriert.
+      Sobald dein Kind einen neuen WhatsApp-Kontakt anschreibt oder einer neuen Gruppe beitritt, meldet eywa! dir Name &amp; Typ des Chats per E-Mail — ganz ohne Nachrichteninhalte.
     </p>
   </div>
   <div class="card">
-    <div class="tag">WENIGER STRESS</div>
-    <h3>🚫 Keine Kanäle &amp; keine Anrufe</h3>
+    <div class="tag" style="background: var(--pink);">KI-SCHUTZ IM RAM</div>
+    <h3>🧠 Schutz statt Überwachung</h3>
     <p class="muted">
-      Da dein Kind <strong>Element X</strong> statt WhatsApp nutzt, funktionieren weder WhatsApp-Kanäle noch unbekannte WhatsApp-Anrufe — deutlich weniger Ablenkung und Risiko.
+      Unsere KI prüft Nachrichten flüchtig im RAM auf <strong>Cybermobbing, Cybergrooming, sexuelle Inhalte, Gewalt oder Illegales</strong>. Vertraute Kontakte (z. B. Mama/Papa) nimmst du per Schalter aus.
+    </p>
+  </div>
+  <div class="card">
+    <div class="tag">ÜBERBLICK</div>
+    <h3>📊 Anonymisierte Gruppen-Infos</h3>
+    <p class="muted">
+      Auf Knopfdruck im Dashboard fasst dir die KI die Themen einer Klassengruppe anonymisiert zusammen — ohne echte Namen und ohne ganze Chatverläufe offenzulegen.
     </p>
   </div>
 </section>
 
-<section class="card" style="margin-bottom: 2.5rem;">
-  <div class="tag">QUICKSTART</div>
-  <h2>📱 In 3 Schritten eingerichtet</h2>
-  <div class="grid grid-3" style="margin-top: 1rem;">
-    <div>
-      <strong>1. Kostenlos auf eywa.chat registrieren</strong>
-      <p class="muted">Mit deinem Beta-Invite-Code erstellen wir automatisch einen geschützten Eltern- und Kinder-Account auf <code>eywa.chat</code>.</p>
-    </div>
-    <div>
-      <strong>2. WhatsApp einmalig per QR-Code verbinden</strong>
-      <p class="muted">Direkt hier auf der Webseite erscheint dein persönlicher QR-Code. Einmal mit WhatsApp scannen — fertig. Kein Chat mit komplizierten Bots nötig.</p>
-    </div>
-    <div>
-      <strong>3. Element X für dein Kind — E-Mail &amp; Dashboard für dich</strong>
-      <p class="muted">
-        Dein Kind chattet ab sofort in <strong>Element X</strong> (<a href="https://apps.apple.com/app/element-x-secure-chat-call/id1631335820" target="_blank" rel="noopener">iPhone</a> / <a href="https://play.google.com/store/apps/details?id=io.element.android.x" target="_blank" rel="noopener">Android</a>).
-        <strong>Du als Elternteil brauchst keine Extra-App:</strong> Warnungen &amp; neue Kontakte kommen bequem per <strong>E-Mail</strong>, und im <strong>eywa.chat-Dashboard</strong> markierst du vertraute Kontakte oder rufst Gruppen-Zusammenfassungen ab.
-        <em>(Optional kannst du natürlich zusätzlich Element X oder <a href="https://chat.eywa.chat" target="_blank" rel="noopener">chat.eywa.chat</a> nutzen.)</em>
-      </p>
-    </div>
+<section id="faq" style="margin-bottom: 2.8rem;">
+  <h2>❓ Häufige Fragen (FAQ)</h2>
+  <div class="grid" style="gap: 0.85rem; margin-top: 1rem;">
+    <details class="faq-item" open>
+      <summary>Kann ich mit eywa! die ganzen Chats meines Kindes mitlesen?</summary>
+      <p><strong>Nein — bewusst nicht.</strong> Kinder haben ein Recht auf Privatsphäre. Du siehst nur, <em>mit wem</em> ein neuer Chat entsteht, bekommst bei echten Gefahren eine Warnung mit 1–3 anonymisierten Auszügen und kannst für Gruppenchats eine thematische Zusammenfassung abrufen.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Merkt mein Kind, dass eywa! aktiv ist?</summary>
+      <p><strong>Ja — und das ist Absicht.</strong> In WhatsApp erscheint unter <em>Verknüpfte Geräte</em> der Eintrag „Eywa Safe Messenger“. Wir lehnen heimliche Spyware ab und empfehlen ausdrücklich, Eywa offen mit deinem Kind als gemeinsamen Schutz zu besprechen.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Brauche ich als Elternteil selbst Element X?</summary>
+      <p><strong>Nein!</strong> Alle Warnungen und Hinweise zu neuen Kontakten kommen direkt per <strong>E-Mail</strong>, und Vertrauenswürdig-Schalter sowie Gruppen-Zusammenfassungen bedienst du einfach im <strong>eywa.chat-Dashboard</strong>. Wer möchte, kann optional trotzdem Element X oder unseren Browser-Chat (<a href="https://chat.eywa.chat" target="_blank" rel="noopener">chat.eywa.chat</a>) nutzen.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Was muss ich beachten, wenn mein Kind im Voll-Schutz-Modus nur Element X nutzt?</summary>
+      <p>WhatsApp trennt verknüpfte Geräte automatisch, wenn die echte WhatsApp-App länger als <strong>14 Tage</strong> komplett offline war. Sperre WhatsApp auf dem Kinder-Handy am besten per Bildschirmzeit/App-Sperre (oder lass es auf einem alten Zweithandy im WLAN eingeloggt), damit die Verbindung dauerhaft stabil bleibt. Im Modus 1 (WhatsApp weiter nutzen) entfällt dieses Thema komplett.</p>
+    </details>
   </div>
 </section>
 
