@@ -114,11 +114,11 @@
                   📊 Zusammenfassung
                 </button>
               {% endif %}
-              <label class="trust-toggle {% if r.is_trusted %}is-trusted{% endif %}" title="Wechselt zwischen KI-Schutz und Vertrauenswürdig (keine KI-Warnungen)">
-                <span class="trust-label-left">🛡️ Geschützt</span>
-                <input type="checkbox" data-room-id="{{ r.room_id }}" {% if r.is_trusted %}checked{% endif %} onchange="toggleRoomTrust(this)">
+              <label class="trust-toggle {% if r.is_trusted %}is-trusted{% endif %}" title="Links = Vertrauenswürdig (keine KI-Warnungen), Rechts = Geschützt (KI-Schutz aktiv)">
+                <span class="trust-label-left">💚 Vertrauenswürdig</span>
+                <input type="checkbox" data-room-id="{{ r.room_id }}" {% if not r.is_trusted %}checked{% endif %} onchange="toggleRoomTrust(this)">
                 <span class="trust-track"></span>
-                <span class="trust-label-right">💚 Vertrauenswürdig</span>
+                <span class="trust-label-right">🛡️ Geschützt</span>
               </label>
             </div>
           </div>
@@ -148,7 +148,8 @@ let qrActive = false;
 
 async function toggleRoomTrust(checkbox) {
   const roomId = checkbox.dataset.roomId;
-  const nextTrusted = checkbox.checked;
+  // checked (right) = Geschützt (is_trusted=false); unchecked (left) = Vertrauenswürdig (is_trusted=true)
+  const nextTrusted = !checkbox.checked;
   const label = checkbox.closest(".trust-toggle");
   const row = checkbox.closest(".room-row");
   checkbox.disabled = true;
@@ -162,7 +163,7 @@ async function toggleRoomTrust(checkbox) {
     if (label) label.classList.toggle("is-trusted", nextTrusted);
     if (row) row.style.background = nextTrusted ? "#ecfdf5" : "#ffffff";
   } catch (err) {
-    checkbox.checked = !nextTrusted;
+    checkbox.checked = !checkbox.checked;
     alert(err.message);
   } finally {
     checkbox.disabled = false;
