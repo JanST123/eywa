@@ -107,19 +107,19 @@
                 ({{ r.bridge_network }} {% if r.is_group_chat %}Gruppe{% else %}Direktchat{% endif %})
               </span>
             </div>
-            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <div style="display:flex; gap:0.85rem; align-items:center; flex-wrap:wrap;">
               {% if r.is_group_chat %}
                 <button type="button" class="btn btn-secondary" style="font-size:0.85rem; padding:0.42rem 0.8rem;"
                   data-room-id="{{ r.room_id }}" onclick="loadGroupSummary(this)">
                   📊 Zusammenfassung
                 </button>
               {% endif %}
-              <button type="button" class="btn {% if r.is_trusted %}btn-primary{% else %}btn-outline{% endif %}"
-                style="font-size:0.85rem; padding:0.42rem 0.85rem; {% if r.is_trusted %}background:#86efac;{% endif %}"
-                data-room-id="{{ r.room_id }}" data-trusted="{{ 'true' if r.is_trusted else 'false' }}"
-                onclick="toggleRoomTrust(this)">
-                {% if r.is_trusted %}💚 Vertrauenswürdig{% else %}🛡️ Schutz aktiv{% endif %}
-              </button>
+              <label class="trust-toggle {% if r.is_trusted %}is-trusted{% endif %}" title="Wechselt zwischen KI-Schutz und Vertrauenswürdig (keine KI-Warnungen)">
+                <span class="trust-label-left">🛡️ Geschützt</span>
+                <input type="checkbox" data-room-id="{{ r.room_id }}" {% if r.is_trusted %}checked{% endif %} onchange="toggleRoomTrust(this)">
+                <span class="trust-track"></span>
+                <span class="trust-label-right">💚 Vertrauenswürdig</span>
+              </label>
             </div>
           </div>
           <div class="summary-box" style="display:none; margin-top:0.85rem; padding:0.85rem; border-radius:10px; background:var(--orange-soft); border:1.5px solid var(--ink); font-size:0.93rem;"></div>
@@ -146,10 +146,12 @@
 <script>
 let qrActive = false;
 
-async function toggleRoomTrust(btn) {
-  const roomId = btn.dataset.roomId;
-  const nextTrusted = btn.dataset.trusted !== "true";
-  btn.disabled = true;
+async function toggleRoomTrust(checkbox) {
+  const roomId = checkbox.dataset.roomId;
+  const nextTrusted = checkbox.checked;
+  const label = checkbox.closest(".trust-toggle");
+  const row = checkbox.closest(".room-row");
+  checkbox.disabled = true;
   try {
     const res = await fetch("/api/rooms/trust", {
       method: "POST",
@@ -157,23 +159,13 @@ async function toggleRoomTrust(btn) {
       body: JSON.stringify({ room_id: roomId, is_trusted: nextTrusted }),
     });
     if (!res.ok) throw new Error("Konnte Status nicht speichern.");
-    btn.dataset.trusted = nextTrusted ? "true" : "false";
-    const row = btn.closest(".room-row");
-    if (nextTrusted) {
-      btn.textContent = "💚 Vertrauenswürdig";
-      btn.className = "btn btn-primary";
-      btn.style.background = "#86efac";
-      if (row) row.style.background = "#ecfdf5";
-    } else {
-      btn.textContent = "🛡️ Schutz aktiv";
-      btn.className = "btn btn-outline";
-      btn.style.background = "";
-      if (row) row.style.background = "#ffffff";
-    }
+    if (label) label.classList.toggle("is-trusted", nextTrusted);
+    if (row) row.style.background = nextTrusted ? "#ecfdf5" : "#ffffff";
   } catch (err) {
+    checkbox.checked = !nextTrusted;
     alert(err.message);
   } finally {
-    btn.disabled = false;
+    checkbox.disabled = false;
   }
 }
 

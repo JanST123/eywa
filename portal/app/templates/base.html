@@ -204,6 +204,69 @@
       color: #fff;
     }
 
+    /* Trust toggle switch: Geschützt <-> Vertrauenswürdig */
+    .trust-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+      user-select: none;
+      margin: 0;
+      font-weight: 700;
+      font-size: 0.86rem;
+    }
+    .trust-toggle input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .trust-track {
+      position: relative;
+      width: 48px;
+      height: 26px;
+      background: var(--pink);
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      box-shadow: 2px 2px 0 var(--ink);
+      transition: background 0.16s ease;
+      flex-shrink: 0;
+    }
+    .trust-track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 17px;
+      height: 17px;
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+      transition: transform 0.16s ease;
+    }
+    .trust-toggle input:checked + .trust-track {
+      background: #4ade80;
+    }
+    .trust-toggle input:checked + .trust-track::after {
+      transform: translateX(22px);
+    }
+    .trust-label-left {
+      color: var(--ink);
+      font-weight: 800;
+    }
+    .trust-label-right {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .trust-toggle.is-trusted .trust-label-left {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .trust-toggle.is-trusted .trust-label-right {
+      color: #065f46;
+      font-weight: 800;
+    }
+
     main {
       max-width: 1080px;
       margin: 0 auto;
