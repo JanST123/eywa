@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timezone
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 import html
 import logging
 import os
@@ -84,6 +85,8 @@ class EmailNotifier:
         msg["Subject"] = subject
         msg["From"] = self.sender
         msg["To"] = to_email
+        msg["Date"] = formatdate(localtime=True)
+        msg["Message-ID"] = make_msgid(domain="eywa.chat")
         msg.set_content(text_body)
         msg.add_alternative(html_body, subtype="html")
 
