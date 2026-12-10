@@ -133,6 +133,52 @@
   {% endif %}
 </div>
 
+<div class="card card-orange" style="margin-bottom:1.5rem;">
+  <h2 style="margin-top:0;">4. Andere Eltern zu eywa! einladen</h2>
+  <p class="muted" style="margin-top:0;">
+    Gefällt dir <strong>eywa!</strong>? Du kannst bis zu <strong>{{ max_invites }} befreundete Familien</strong> zur kostenlosen Beta einladen
+    (noch <strong id="invites-remaining">{{ invites_remaining }}</strong> Einladungen frei). Jeder Code gilt für eine Registrierung.
+  </p>
+
+  <div id="invite-feedback" class="alert alert-info" style="display:none;"></div>
+
+  {% if invites_remaining > 0 %}
+    <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:flex-end; margin-bottom:1rem;">
+      <div style="flex:1; min-width:220px;">
+        <label for="invite-email" style="margin-bottom:0.25rem;">Optional: Direkt per E-Mail senden</label>
+        <input id="invite-email" type="email" placeholder="freunde@beispiel.de (oder leer lassen zum Kopieren)" style="margin-bottom:0;">
+      </div>
+      <button id="create-invite-btn" type="button" class="btn btn-primary" onclick="createInviteCode()">
+        🎟️ Invite-Code erstellen
+      </button>
+    </div>
+  {% endif %}
+
+  <div id="invite-list" style="display:flex; flex-direction:column; gap:0.55rem;">
+    {% for inv in invites %}
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; background:#fff; border:2px solid var(--ink); border-radius:10px; padding:0.65rem 0.9rem;">
+        <div>
+          <code>{{ inv.code }}</code>
+          {% if inv.used_by_family_id %}
+            <span style="margin-left:0.5rem; font-size:0.85rem; color:#065f46; font-weight:700;">✅ Eingelöst</span>
+          {% else %}
+            <span style="margin-left:0.5rem; font-size:0.85rem; color:var(--orange-dark); font-weight:700;">🟢 Offen</span>
+          {% endif %}
+          {% if inv.recipient_email %}
+            <span class="muted" style="font-size:0.84rem; margin-left:0.4rem;">({{ inv.recipient_email }})</span>
+          {% endif %}
+        </div>
+        {% if not inv.used_by_family_id %}
+          <button type="button" class="btn btn-outline" style="font-size:0.82rem; padding:0.35rem 0.7rem;"
+            onclick="copyInviteLink('https://{{ domain }}/register?code={{ inv.code }}', this)">
+            📋 Einladungs-Link kopieren
+          </button>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
 <div class="card" style="border-color:#fecaca;">
   <h3 style="margin-top:0; color:var(--danger);">Konto &amp; Daten löschen</h3>
   <p class="muted">
@@ -145,6 +191,73 @@
 
 <script>
 let qrActive = false;
+
+async function copyInviteLink(url, btn) {
+  try {
+    await navigator.clipboard.writeText(url);
+    const oldText = btn.textContent;
+    btn.textContent = "✅ Link kopiert!";
+    setTimeout(() => { btn.textContent = oldText; }, 2000);
+  } catch {
+    prompt("Einladungs-Link kopieren:", url);
+  }
+}
+
+async function createInviteCode() {
+  const btn = document.getElementById("create-invite-btn");
+  const emailInput = document.getElementById("invite-email");
+  const fb = document.getElementById("invite-feedback");
+  const list = document.getElementById("invite-list");
+  const remEl = document.getElementById("invites-remaining");
+
+  const recipientEmail = emailInput ? emailInput.value.trim() : "";
+  btn.disabled = true;
+  fb.style.display = "block";
+  fb.className = "alert alert-info";
+  fb.textContent = recipientEmail ? "Erstelle Invite-Code und sende Einladungs-E-Mail..." : "Erstelle Invite-Code...";
+
+  try {
+    const res = await fetch("/api/invites/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recipient_email: recipientEmail }),
+    });
+    const data = await safeParseJson(res);
+    if (!data.ok) {
+      throw new Error(data.error || "Invite-Code konnte nicht erstellt werden.");
+    }
+    if (remEl) remEl.textContent = data.invites_remaining;
+    if (emailInput) emailInput.value = "";
+
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; background:#fff; border:2px solid var(--ink); border-radius:10px; padding:0.65rem 0.9rem;";
+    const emailTag = data.recipient_email ? `<span class="muted" style="font-size:0.84rem; margin-left:0.4rem;">(${data.recipient_email})</span>` : "";
+    row.innerHTML = `
+      <div><code>${data.code}</code><span style="margin-left:0.5rem; font-size:0.85rem; color:var(--orange-dark); font-weight:700;">🟢 Offen</span>${emailTag}</div>
+      <button type="button" class="btn btn-outline" style="font-size:0.82rem; padding:0.35rem 0.7rem;" onclick="copyInviteLink('${data.invite_url}', this)">📋 Einladungs-Link kopieren</button>
+    `;
+    list.prepend(row);
+
+    if (data.email_sent) {
+      fb.className = "alert alert-success";
+      fb.textContent = `✅ Invite-Code ${data.code} wurde erstellt und per E-Mail an ${data.recipient_email} gesendet!`;
+    } else if (data.email_error) {
+      fb.className = "alert alert-info";
+      fb.textContent = `🎟️ ${data.code}: ${data.email_error}`;
+    } else {
+      fb.className = "alert alert-success";
+      fb.textContent = `✅ Neuer Invite-Code ${data.code} erstellt! Klicke auf „Einladungs-Link kopieren“ zum Teilen.`;
+    }
+    if (data.invites_remaining <= 0) {
+      btn.style.display = "none";
+    }
+  } catch (err) {
+    fb.className = "alert alert-error";
+    fb.textContent = "❌ " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
 
 async function toggleRoomTrust(checkbox) {
   const roomId = checkbox.dataset.roomId;

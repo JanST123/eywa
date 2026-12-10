@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 import hashlib
 import hmac
+import html
 import io
 import logging
 import os
 from pathlib import Path
 import re
 import secrets
+import smtplib
+import ssl
 from typing import Any, Dict, Optional
 
 import asyncpg
@@ -49,6 +54,12 @@ INVITE_CODES = {
     for code in os.environ.get("PORTAL_INVITE_CODES", "EYWA-BETA-2026").split(",")
     if code.strip()
 }
+MAX_INVITES_PER_FAMILY = int(os.environ.get("MAX_INVITES_PER_FAMILY", "5"))
+SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587") or "587")
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+SMTP_FROM = os.environ.get("SMTP_FROM", "eywa! Jugendschutz <ey@eywa.chat>").strip()
 
 serializer = URLSafeTimedSerializer(SESSION_SECRET, salt="eywa-session")
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -86,6 +97,14 @@ CREATE TABLE IF NOT EXISTS family_rooms (
     is_trusted BOOLEAN NOT NULL DEFAULT FALSE,
     first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (family_id, room_id)
+);
+CREATE TABLE IF NOT EXISTS invite_codes (
+    code TEXT PRIMARY KEY,
+    created_by_family_id TEXT REFERENCES families(id) ON DELETE SET NULL,
+    recipient_email TEXT DEFAULT '',
+    used_by_family_id TEXT REFERENCES families(id) ON DELETE SET NULL,
+    used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 """
 
@@ -133,6 +152,67 @@ def verify_password(password: str, stored: str) -> bool:
 def make_slug(name: str) -> str:
     cleaned = re.sub(r"[^a-z0-9]", "", name.lower())[:12] or "familie"
     return f"{cleaned}_{secrets.token_hex(3)}"
+
+
+def generate_invite_code() -> str:
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    p1 = "".join(secrets.choice(alphabet) for _ in range(4))
+    p2 = "".join(secrets.choice(alphabet) for _ in range(4))
+    return f"EYWA-{p1}-{p2}"
+
+
+def send_invite_email_sync(to_email: str, code: str, invite_url: str) -> None:
+    if not (SMTP_HOST and SMTP_USER and SMTP_PASSWORD):
+        raise RuntimeError("SMTP ist nicht konfiguriert.")
+    msg = EmailMessage()
+    msg["Subject"] = "Du wurdest zur eywa.chat Beta eingeladen! 🛡️"
+    msg["From"] = SMTP_FROM
+    msg["To"] = to_email
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain="eywa.chat")
+
+    text_body = (
+        f"Hallo!\n\n"
+        f"Du wurdest persönlich zur kostenlosen Beta von eywa.chat eingeladen — "
+        f"dem datenschutzfreundlichen WhatsApp-Schutz für Kinder (mit Element X, "
+        f"ohne WhatsApp-Kanäle & Spam-Anrufe, und KI-Warnungen bei Mobbing oder Grooming).\n\n"
+        f"Dein persönlicher Einmal-Invite-Code: {code}\n"
+        f"Direkt registrieren: {invite_url}\n\n"
+        f"Viele Grüße,\nDein eywa.chat Team\n"
+    )
+    html_body = f"""<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"></head>
+<body style="margin:0;padding:24px 12px;background:#fff8fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0e0e11;line-height:1.55;">
+  <div style="max-width:580px;margin:0 auto;background:#ffffff;border:3px solid #0e0e11;border-radius:16px;padding:24px;box-shadow:5px 5px 0 #0e0e11;">
+    <span style="display:inline-block;background:#ff2e93;color:#0e0e11;font-weight:900;font-size:18px;padding:4px 12px;border:2.5px solid #0e0e11;border-radius:10px;">eywa!</span>
+    <span style="display:inline-block;margin-left:8px;background:#ff7a00;color:#0e0e11;font-weight:800;font-size:12px;padding:3px 10px;border:2px solid #0e0e11;border-radius:999px;">BETA-EINLADUNG</span>
+    <h1 style="margin:14px 0 12px;font-size:21px;">Du wurdest zu eywa.chat eingeladen!</h1>
+    <p>Mit <strong>eywa!</strong> bleiben Kinder mit ihren WhatsApp-Klassengruppen und Freunden in Kontakt — ganz ohne WhatsApp-Kanäle, ohne unbekannte Anrufe und mit datenschutzfreundlichem KI-Schutz bei Mobbing oder Grooming.</p>
+    <p style="background:#ffe0f0;border:2px solid #0e0e11;border-radius:10px;padding:12px;font-size:16px;text-align:center;">
+      Dein persönlicher Invite-Code:<br>
+      <strong style="font-size:20px;letter-spacing:1px;">{html.escape(code)}</strong>
+    </p>
+    <div style="margin-top:18px;text-align:center;">
+      <a href="{html.escape(invite_url)}" style="display:inline-block;background:#ff7a00;color:#0e0e11;text-decoration:none;font-weight:800;font-size:15px;padding:12px 20px;border:2.5px solid #0e0e11;border-radius:10px;">🚀 Jetzt kostenlos starten</a>
+    </div>
+    <p style="margin-top:20px;font-size:12px;color:#6b7280;">Mehr Infos &amp; Open-Source-Code: https://eywa.chat</p>
+  </div>
+</body></html>"""
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
+
+    ctx = ssl.create_default_context()
+    if SMTP_PORT == 465:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=ctx, timeout=20) as server:
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20) as server:
+            server.ehlo()
+            server.starttls(context=ctx)
+            server.ehlo()
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.send_message(msg)
 
 
 def qr_to_svg(data: str) -> str:
@@ -303,14 +383,14 @@ async def disclaimer_page(request: Request):
 
 
 @app.get("/register", response_class=HTMLResponse)
-async def register_form(request: Request):
+async def register_form(request: Request, code: str = ""):
     family = await get_current_family(request)
     if family:
         return RedirectResponse(url="/dashboard", status_code=303)
     return templates.TemplateResponse(
         request=request,
         name="register.html",
-        context={"family": None, "error": None},
+        context={"family": None, "error": None, "prefill_code": code.strip().upper()},
     )
 
 
@@ -332,12 +412,20 @@ async def register_submit(
         return templates.TemplateResponse(
             request=request,
             name="register.html",
-            context={"family": None, "error": msg},
+            context={"family": None, "error": msg, "prefill_code": invite_code.strip().upper()},
             status_code=400,
         )
 
-    if invite_code.strip().upper() not in INVITE_CODES:
-        return _err("Ungültiger Invite-Code. Eywa befindet sich aktuell in der geschlossenen Beta.")
+    clean_code = invite_code.strip().upper()
+    is_master_code = clean_code in INVITE_CODES
+    db_invite_row = None
+    if not is_master_code:
+        db_invite_row = await db_pool.fetchrow(
+            "SELECT code FROM invite_codes WHERE code = $1 AND used_by_family_id IS NULL",
+            clean_code,
+        )
+        if not db_invite_row:
+            return _err("Ungültiger oder bereits eingelöster Invite-Code. Eywa befindet sich aktuell in der geschlossenen Beta.")
 
     if not consent_transparent:
         return _err("Bitte bestätige, dass du Erziehungsberechtigte/r bist und Eywa offen mit deinem Kind besprichst.")
@@ -385,6 +473,13 @@ async def register_submit(
         observer_login["device_id"],
         bool(feedback_opt_in),
     )
+
+    if db_invite_row:
+        await db_pool.execute(
+            "UPDATE invite_codes SET used_by_family_id = $1, used_at = NOW() WHERE code = $2",
+            family_id,
+            clean_code,
+        )
 
     # Store freshly created Matrix passwords in signed short-lived cookie so parent can copy them into Element X
     resp = RedirectResponse(url="/dashboard", status_code=303)
@@ -465,6 +560,7 @@ async def dashboard(request: Request):
     family = await get_current_family(request)
     onboarding_pws = None
     rooms = []
+    invites = []
     if not family and DEV_PREVIEW:
         family = {
             "id": "fam_preview",
@@ -480,6 +576,10 @@ async def dashboard(request: Request):
             {"room_id": "!demo1", "display_name": "Mama", "bridge_network": "WhatsApp", "is_group_chat": False, "is_trusted": True},
             {"room_id": "!demo2", "display_name": "Klasse 6b", "bridge_network": "WhatsApp", "is_group_chat": True, "is_trusted": False},
             {"room_id": "!demo3", "display_name": "Ballett Di 16:00", "bridge_network": "WhatsApp", "is_group_chat": True, "is_trusted": False},
+        ]
+        invites = [
+            {"code": "EYWA-7K4M-9P2X", "recipient_email": "freunde@beispiel.de", "used_by_family_id": None},
+            {"code": "EYWA-3B8N-5Q1R", "recipient_email": "", "used_by_family_id": "fam_used"},
         ]
     elif not family:
         return RedirectResponse(url="/login", status_code=303)
@@ -501,6 +601,18 @@ async def dashboard(request: Request):
                 family["id"],
             )
             rooms = [dict(r) for r in rows]
+            inv_rows = await db_pool.fetch(
+                """
+                SELECT code, recipient_email, used_by_family_id, created_at
+                FROM invite_codes
+                WHERE created_by_family_id = $1
+                ORDER BY created_at DESC
+                """,
+                family["id"],
+            )
+            invites = [dict(r) for r in inv_rows]
+
+    invites_remaining = max(0, MAX_INVITES_PER_FAMILY - len(invites))
 
     return templates.TemplateResponse(
         request=request,
@@ -510,7 +622,70 @@ async def dashboard(request: Request):
             "domain": MATRIX_DOMAIN,
             "onboarding_pws": onboarding_pws,
             "rooms": rooms,
+            "invites": invites,
+            "invites_remaining": invites_remaining,
+            "max_invites": MAX_INVITES_PER_FAMILY,
+            "smtp_enabled": bool(SMTP_HOST and SMTP_USER and SMTP_PASSWORD),
         },
+    )
+
+
+@app.post("/api/invites/create")
+async def api_create_invite(request: Request) -> JSONResponse:
+    """Generates a single-use invite code for the logged-in family and optionally emails it."""
+    family = await get_current_family(request)
+    if not family or not db_pool:
+        raise HTTPException(status_code=401, detail="Nicht angemeldet.")
+
+    body = await request.json()
+    recipient_email = (body.get("recipient_email") or "").strip().lower()
+    if recipient_email and "@" not in recipient_email:
+        return JSONResponse(status_code=400, content={"ok": False, "error": "Bitte gib eine gültige E-Mail-Adresse ein."})
+
+    count_row = await db_pool.fetchrow(
+        "SELECT COUNT(*) AS cnt FROM invite_codes WHERE created_by_family_id = $1",
+        family["id"],
+    )
+    existing_count = int(count_row["cnt"]) if count_row else 0
+    if existing_count >= MAX_INVITES_PER_FAMILY:
+        return JSONResponse(
+            status_code=400,
+            content={"ok": False, "error": f"Du hast dein Kontingent von {MAX_INVITES_PER_FAMILY} Einladungen bereits ausgeschöpft."},
+        )
+
+    code = generate_invite_code()
+    await db_pool.execute(
+        """
+        INSERT INTO invite_codes (code, created_by_family_id, recipient_email)
+        VALUES ($1, $2, $3)
+        """,
+        code,
+        family["id"],
+        recipient_email,
+    )
+
+    invite_url = f"https://{MATRIX_DOMAIN}/register?code={code}"
+    email_sent = False
+    email_error = None
+    if recipient_email:
+        try:
+            import asyncio
+            await asyncio.to_thread(send_invite_email_sync, recipient_email, code, invite_url)
+            email_sent = True
+        except Exception as exc:  # noqa: BLE001
+            logger.error("Fehler beim Senden der Einladungs-E-Mail an %s: %s", recipient_email, exc)
+            email_error = "Code wurde erstellt, aber die E-Mail konnte nicht gesendet werden. Du kannst den Link einfach kopieren!"
+
+    return JSONResponse(
+        content={
+            "ok": True,
+            "code": code,
+            "invite_url": invite_url,
+            "recipient_email": recipient_email,
+            "email_sent": email_sent,
+            "email_error": email_error,
+            "invites_remaining": max(0, MAX_INVITES_PER_FAMILY - (existing_count + 1)),
+        }
     )
 
 

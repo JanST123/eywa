@@ -78,6 +78,33 @@ spec:
                 secretKeyRef:
                   name: eywa-secrets
                   key: PORTAL_INVITE_CODES
+            - name: MAX_INVITES_PER_FAMILY
+              value: "5"
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SMTP_HOST
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SMTP_PORT
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SMTP_USER
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SMTP_PASSWORD
+            - name: SMTP_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SMTP_FROM
           readinessProbe:
             httpGet:
               path: /health
