@@ -84,12 +84,36 @@ CREATE TABLE IF NOT EXISTS families (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE families ADD COLUMN IF NOT EXISTS feedback_opt_in BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS children (
+    id TEXT PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+    child_user_id TEXT NOT NULL,
+    child_name TEXT NOT NULL,
+    child_age INTEGER NOT NULL DEFAULT 12,
+    child_access_token TEXT NOT NULL,
+    child_device_id TEXT NOT NULL,
+    parent_alert_room_id TEXT DEFAULT '',
+    whatsapp_connected BOOLEAN NOT NULL DEFAULT FALSE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO children (
+    id, family_id, child_user_id, child_name, child_age,
+    child_access_token, child_device_id, parent_alert_room_id,
+    whatsapp_connected, is_active, created_at
+)
+SELECT
+    id, id, child_user_id, child_name, child_age,
+    child_access_token, child_device_id, parent_alert_room_id,
+    whatsapp_connected, is_active, created_at
+FROM families
+ON CONFLICT (id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS portal_state (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS family_rooms (
-    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+    family_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
     room_id TEXT NOT NULL,
     display_name TEXT NOT NULL,
     bridge_network TEXT NOT NULL DEFAULT 'WhatsApp',
@@ -98,6 +122,17 @@ CREATE TABLE IF NOT EXISTS family_rooms (
     first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (family_id, room_id)
 );
+ALTER TABLE family_rooms DROP CONSTRAINT IF EXISTS family_rooms_family_id_fkey;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'family_rooms_child_id_fkey'
+    ) THEN
+        ALTER TABLE family_rooms
+            ADD CONSTRAINT family_rooms_child_id_fkey
+            FOREIGN KEY (family_id) REFERENCES children(id) ON DELETE CASCADE;
+    END IF;
+END $$;
 CREATE TABLE IF NOT EXISTS invite_codes (
     code TEXT PRIMARY KEY,
     created_by_family_id TEXT REFERENCES families(id) ON DELETE SET NULL,
@@ -490,6 +525,8 @@ async def register_submit(
         return _err(f"Matrix-Accounts konnten nicht angelegt werden: {exc}")
 
     family_id = f"fam_{slug}"
+    clean_child_name = child_name.strip()[:40]
+    clean_child_age = max(6, min(18, int(child_age)))
     await db_pool.execute(
         """
         INSERT INTO families (
@@ -504,11 +541,27 @@ async def register_submit(
         hash_password(password),
         parent_reg["user_id"],
         child_reg["user_id"],
-        child_name.strip()[:40],
-        max(6, min(18, int(child_age))),
+        clean_child_name,
+        clean_child_age,
         observer_login["access_token"],
         observer_login["device_id"],
         bool(feedback_opt_in),
+    )
+    await db_pool.execute(
+        """
+        INSERT INTO children (
+            id, family_id, child_user_id, child_name, child_age,
+            child_access_token, child_device_id
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        """,
+        family_id,
+        family_id,
+        child_reg["user_id"],
+        clean_child_name,
+        clean_child_age,
+        observer_login["access_token"],
+        observer_login["device_id"],
     )
 
     if db_invite_row:
@@ -530,7 +583,7 @@ async def register_submit(
     )
     resp.set_cookie(
         "eywa_onboarding_pw",
-        serializer.dumps({"parent_pw": parent_matrix_pw, "child_pw": child_matrix_pw}),
+        serializer.dumps({"parent_pw": parent_matrix_pw, "child_pws": {family_id: child_matrix_pw}}),
         httponly=True,
         samesite="lax",
         secure=True,
@@ -592,10 +645,64 @@ async def logout():
     return resp
 
 
+MAX_CHILDREN_PER_FAMILY = int(os.environ.get("PORTAL_MAX_CHILDREN", "6"))
+
+
+async def get_family_children(family_id: str) -> List[Dict[str, Any]]:
+    if not db_pool:
+        return []
+    rows = await db_pool.fetch(
+        """
+        SELECT id, family_id, child_user_id, child_name, child_age,
+               whatsapp_connected, is_active, created_at
+        FROM children
+        WHERE family_id = $1 AND is_active = TRUE
+        ORDER BY created_at ASC
+        """,
+        family_id,
+    )
+    return [dict(r) for r in rows]
+
+
+async def resolve_child_for_family(family_id: str, child_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    children = await get_family_children(family_id)
+    if not children:
+        return None
+    if child_id:
+        for c in children:
+            if c["id"] == child_id:
+                return c
+        return None
+    return children[0]
+
+
+async def _logout_whatsapp_bridge(child_user_id: str) -> None:
+    """Best-effort logout from mautrix-whatsapp Provisioning API for a single child account."""
+    try:
+        headers = {"Authorization": f"Bearer {WHATSAPP_PROVISIONING_SECRET}"}
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            logins_resp = await client.get(
+                f"{WHATSAPP_BRIDGE_URL}/_matrix/provision/v3/logins",
+                params={"user_id": child_user_id},
+                headers=headers,
+            )
+            if logins_resp.status_code == 200:
+                for login_id in logins_resp.json().get("login_ids", []):
+                    await client.post(
+                        f"{WHATSAPP_BRIDGE_URL}/_matrix/provision/v3/logout/{login_id}",
+                        params={"user_id": child_user_id},
+                        headers=headers,
+                    )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Bridge-Logout für %s übersprungen: %s", child_user_id, exc)
+
+
 @app.get("/dashboard", response_class=HTMLResponse)
-async def dashboard(request: Request):
+async def dashboard(request: Request, child: Optional[str] = None):
     family = await get_current_family(request)
     onboarding_pws = None
+    children: List[Dict[str, Any]] = []
+    active_child: Optional[Dict[str, Any]] = None
     rooms = []
     invites = []
     if not family and DEV_PREVIEW:
@@ -603,12 +710,33 @@ async def dashboard(request: Request):
             "id": "fam_preview",
             "email": "eltern@beispiel.de",
             "parent_user_id": "@eltern_anna_a1b2:eywa.chat",
-            "child_user_id": "@kind_anna_a1b2:eywa.chat",
-            "child_name": "Anna",
-            "child_age": 12,
-            "whatsapp_connected": False,
         }
-        onboarding_pws = {"parent_pw": "DemoEltern123!", "child_pw": "DemoKind456!"}
+        children = [
+            {
+                "id": "fam_preview",
+                "family_id": "fam_preview",
+                "child_user_id": "@kind_anna_a1b2:eywa.chat",
+                "child_name": "Anna",
+                "child_age": 12,
+                "whatsapp_connected": True,
+            },
+            {
+                "id": "child_max_preview",
+                "family_id": "fam_preview",
+                "child_user_id": "@kind_max_c3d4:eywa.chat",
+                "child_name": "Max",
+                "child_age": 9,
+                "whatsapp_connected": False,
+            },
+        ]
+        active_child = next((c for c in children if c["id"] == child), children[0])
+        onboarding_pws = {
+            "parent_pw": "sonne-wolke-4821",
+            "child_pws": {
+                "fam_preview": "apfel-stern-7392",
+                "child_max_preview": "fuchs-rakete-1940",
+            },
+        }
         rooms = [
             {"room_id": "!demo1", "display_name": "Mama", "bridge_network": "WhatsApp", "is_group_chat": False, "is_trusted": True},
             {"room_id": "!demo2", "display_name": "Klasse 6b", "bridge_network": "WhatsApp", "is_group_chat": True, "is_trusted": False},
@@ -628,16 +756,20 @@ async def dashboard(request: Request):
             except BadSignature:
                 onboarding_pws = None
         if db_pool:
-            rows = await db_pool.fetch(
-                """
-                SELECT room_id, display_name, bridge_network, is_group_chat, is_trusted
-                FROM family_rooms
-                WHERE family_id = $1
-                ORDER BY is_trusted ASC, is_group_chat DESC, display_name ASC
-                """,
-                family["id"],
-            )
-            rooms = [dict(r) for r in rows]
+            children = await get_family_children(family["id"])
+            if children:
+                active_child = next((c for c in children if c["id"] == child), children[0])
+            if active_child:
+                rows = await db_pool.fetch(
+                    """
+                    SELECT room_id, display_name, bridge_network, is_group_chat, is_trusted
+                    FROM family_rooms
+                    WHERE family_id = $1
+                    ORDER BY is_trusted ASC, is_group_chat DESC, display_name ASC
+                    """,
+                    active_child["id"],
+                )
+                rooms = [dict(r) for r in rows]
             inv_rows = await db_pool.fetch(
                 """
                 SELECT code, recipient_email, used_by_family_id, created_at
@@ -649,6 +781,13 @@ async def dashboard(request: Request):
             )
             invites = [dict(r) for r in inv_rows]
 
+    active_child_pw = None
+    if onboarding_pws and active_child:
+        child_pws_map = onboarding_pws.get("child_pws") or {}
+        active_child_pw = child_pws_map.get(active_child["id"])
+        if not active_child_pw and active_child["id"] == family["id"]:
+            active_child_pw = onboarding_pws.get("child_pw")
+
     invites_remaining = max(0, MAX_INVITES_PER_FAMILY - len(invites))
 
     return templates.TemplateResponse(
@@ -656,6 +795,11 @@ async def dashboard(request: Request):
         name="dashboard.html",
         context={
             "family": family,
+            "children": children,
+            "active_child": active_child,
+            "active_child_pw": active_child_pw,
+            "can_add_child": len(children) < MAX_CHILDREN_PER_FAMILY,
+            "max_children": MAX_CHILDREN_PER_FAMILY,
             "domain": MATRIX_DOMAIN,
             "onboarding_pws": onboarding_pws,
             "rooms": rooms,
@@ -665,6 +809,108 @@ async def dashboard(request: Request):
             "smtp_enabled": bool(SMTP_HOST and SMTP_USER and SMTP_PASSWORD),
         },
     )
+
+
+@app.post("/children/add")
+async def add_child_route(
+    request: Request,
+    child_name: str = Form(...),
+    child_age: int = Form(12),
+):
+    """Creates an additional child Matrix account + Observer under the logged-in family."""
+    family = await get_current_family(request)
+    if not family or not db_pool:
+        return RedirectResponse(url="/login", status_code=303)
+
+    existing_children = await get_family_children(family["id"])
+    if len(existing_children) >= MAX_CHILDREN_PER_FAMILY:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Maximal {MAX_CHILDREN_PER_FAMILY} Kinder pro Familienkonto möglich.",
+        )
+
+    clean_name = child_name.strip()[:40]
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Bitte gib einen Vornamen für das Kind ein.")
+    clean_age = max(6, min(18, int(child_age)))
+
+    slug = make_slug(clean_name)
+    child_id = f"child_{slug}"
+    child_localpart = f"kind_{slug}"
+    child_matrix_pw = generate_friendly_password()
+
+    try:
+        child_reg = await register_matrix_user(child_localpart, child_matrix_pw)
+        observer_login = await login_matrix_observer(child_reg["user_id"], child_matrix_pw)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Fehler beim Anlegen des Kinder-Matrix-Accounts: %s", exc)
+        raise HTTPException(status_code=502, detail=f"Matrix-Account konnte nicht angelegt werden: {exc}")
+
+    await db_pool.execute(
+        """
+        INSERT INTO children (
+            id, family_id, child_user_id, child_name, child_age,
+            child_access_token, child_device_id
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        """,
+        child_id,
+        family["id"],
+        child_reg["user_id"],
+        clean_name,
+        clean_age,
+        observer_login["access_token"],
+        observer_login["device_id"],
+    )
+
+    existing_pws: Dict[str, Any] = {}
+    pw_cookie = request.cookies.get("eywa_onboarding_pw")
+    if pw_cookie:
+        try:
+            existing_pws = serializer.loads(pw_cookie, max_age=60 * 30)
+        except BadSignature:
+            existing_pws = {}
+    child_pws = dict(existing_pws.get("child_pws") or {})
+    child_pws[child_id] = child_matrix_pw
+    existing_pws["child_pws"] = child_pws
+    existing_pws["reset_notice"] = f"Neues Kind „{clean_name}“ wurde hinzugefügt! Scanne jetzt unten den WhatsApp QR-Code."
+
+    resp = RedirectResponse(url=f"/dashboard?child={child_id}", status_code=303)
+    resp.set_cookie(
+        "eywa_onboarding_pw",
+        serializer.dumps(existing_pws),
+        httponly=True,
+        samesite="lax",
+        secure=True,
+        max_age=60 * 30,
+    )
+    return resp
+
+
+@app.post("/children/{child_id}/delete")
+async def delete_child_route(request: Request, child_id: str):
+    """Removes a single child from a family (only when at least one other child remains)."""
+    family = await get_current_family(request)
+    if not family or not db_pool:
+        return RedirectResponse(url="/login", status_code=303)
+
+    children = await get_family_children(family["id"])
+    target = next((c for c in children if c["id"] == child_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Kind nicht gefunden.")
+    if len(children) <= 1:
+        raise HTTPException(
+            status_code=400,
+            detail="Das letzte Kind kann nicht einzeln entfernt werden. Nutze unten „Konto & Daten löschen“.",
+        )
+
+    await _logout_whatsapp_bridge(target["child_user_id"])
+    await db_pool.execute(
+        "DELETE FROM children WHERE id = $1 AND family_id = $2",
+        child_id,
+        family["id"],
+    )
+    return RedirectResponse(url="/dashboard", status_code=303)
 
 
 @app.post("/api/invites/create")
@@ -728,16 +974,21 @@ async def api_create_invite(request: Request) -> JSONResponse:
 
 @app.post("/api/rooms/trust")
 async def api_toggle_room_trust(request: Request) -> JSONResponse:
-    """Marks or unmarks a room as trusted strictly for the logged-in family."""
+    """Marks or unmarks a room as trusted strictly for a child belonging to the logged-in family."""
     family = await get_current_family(request)
     if not family or not db_pool:
         raise HTTPException(status_code=401, detail="Nicht angemeldet.")
 
     body = await request.json()
     room_id = body.get("room_id", "")
+    child_id = body.get("child_id") or None
     is_trusted = bool(body.get("is_trusted", False))
     if not room_id:
         raise HTTPException(status_code=400, detail="room_id fehlt.")
+
+    child = await resolve_child_for_family(family["id"], child_id)
+    if not child:
+        raise HTTPException(status_code=404, detail="Kind nicht gefunden.")
 
     await db_pool.execute(
         """
@@ -746,7 +997,7 @@ async def api_toggle_room_trust(request: Request) -> JSONResponse:
         WHERE family_id = $2 AND room_id = $3
         """,
         is_trusted,
-        family["id"],
+        child["id"],
         room_id,
     )
     return JSONResponse(content={"ok": True, "room_id": room_id, "is_trusted": is_trusted})
@@ -754,20 +1005,25 @@ async def api_toggle_room_trust(request: Request) -> JSONResponse:
 
 @app.post("/api/rooms/summary")
 async def api_room_summary(request: Request) -> JSONResponse:
-    """Requests an anonymized group summary from eywa-guardian for a group belonging to this family."""
+    """Requests an anonymized group summary from eywa-guardian for a group belonging to a child of this family."""
     family = await get_current_family(request)
     if not family or not db_pool:
         raise HTTPException(status_code=401, detail="Nicht angemeldet.")
 
     body = await request.json()
     room_id = body.get("room_id", "")
+    child_id = body.get("child_id") or None
     if not room_id:
         raise HTTPException(status_code=400, detail="room_id fehlt.")
 
-    # Strict tenant isolation & privacy check: only allow group chats belonging to this family!
+    child = await resolve_child_for_family(family["id"], child_id)
+    if not child:
+        raise HTTPException(status_code=404, detail="Kind nicht gefunden.")
+
+    # Strict tenant isolation & privacy check: only allow group chats belonging to this child!
     room_row = await db_pool.fetchrow(
         "SELECT display_name, is_group_chat FROM family_rooms WHERE family_id = $1 AND room_id = $2",
-        family["id"],
+        child["id"],
         room_id,
     )
     if not room_row:
@@ -786,7 +1042,7 @@ async def api_room_summary(request: Request) -> JSONResponse:
             resp = await client.post(
                 f"{GUARDIAN_INTERNAL_URL}/internal/summary",
                 headers={"Authorization": f"Bearer {SESSION_SECRET}"},
-                json={"family_id": family["id"], "room_id": room_id, "limit": 40},
+                json={"family_id": child["id"], "room_id": room_id, "limit": 40},
             )
             return JSONResponse(status_code=resp.status_code, content=resp.json())
     except Exception as exc:  # noqa: BLE001
@@ -804,7 +1060,19 @@ async def whatsapp_qr_start(request: Request) -> JSONResponse:
     if not family:
         raise HTTPException(status_code=401, detail="Nicht angemeldet.")
 
-    user_id = family["child_user_id"]
+    child_id = None
+    try:
+        body = await request.json()
+        if isinstance(body, dict):
+            child_id = body.get("child_id") or None
+    except Exception:  # noqa: BLE001
+        pass
+
+    child = await resolve_child_for_family(family["id"], child_id)
+    if not child:
+        raise HTTPException(status_code=404, detail="Kind nicht gefunden.")
+
+    user_id = child["child_user_id"]
     headers = {"Authorization": f"Bearer {WHATSAPP_PROVISIONING_SECRET}"}
     async with httpx.AsyncClient(timeout=25.0) as client:
         resp = await client.post(
@@ -842,10 +1110,15 @@ async def whatsapp_qr_wait(request: Request) -> JSONResponse:
     body = await request.json()
     login_id = body.get("login_id", "")
     step_id = body.get("step_id", "")
+    child_id = body.get("child_id") or None
     if not login_id or not step_id:
         raise HTTPException(status_code=400, detail="login_id und step_id erforderlich.")
 
-    user_id = family["child_user_id"]
+    child = await resolve_child_for_family(family["id"], child_id)
+    if not child:
+        raise HTTPException(status_code=404, detail="Kind nicht gefunden.")
+
+    user_id = child["child_user_id"]
     headers = {"Authorization": f"Bearer {WHATSAPP_PROVISIONING_SECRET}"}
     try:
         async with httpx.AsyncClient(timeout=45.0) as client:
@@ -872,9 +1145,14 @@ async def whatsapp_qr_wait(request: Request) -> JSONResponse:
     step_type = data.get("type")
     if step_type == "complete" and db_pool:
         await db_pool.execute(
-            "UPDATE families SET whatsapp_connected = TRUE WHERE id = $1",
-            family["id"],
+            "UPDATE children SET whatsapp_connected = TRUE WHERE id = $1",
+            child["id"],
         )
+        if child["id"] == family["id"]:
+            await db_pool.execute(
+                "UPDATE families SET whatsapp_connected = TRUE WHERE id = $1",
+                family["id"],
+            )
 
     qr_data = (data.get("display_and_wait") or {}).get("data")
     svg = qr_to_svg(qr_data) if qr_data else None
@@ -892,16 +1170,21 @@ async def whatsapp_qr_wait(request: Request) -> JSONResponse:
 async def reset_matrix_password_route(
     request: Request,
     target: str = Form(...),
+    child_id: Optional[str] = Form(None),
 ):
-    """Generates a new Matrix password for either the parent or child account."""
+    """Generates a new Matrix password for either the parent or a specific child account."""
     family = await get_current_family(request)
     if not family:
         return RedirectResponse(url="/login", status_code=303)
 
+    target_child = None
     if target == "parent":
         user_id = family["parent_user_id"]
     elif target == "child":
-        user_id = family["child_user_id"]
+        target_child = await resolve_child_for_family(family["id"], child_id)
+        if not target_child:
+            raise HTTPException(status_code=404, detail="Kind nicht gefunden.")
+        user_id = target_child["child_user_id"]
     else:
         raise HTTPException(status_code=400, detail="Ungültiges Zielkonto.")
 
@@ -912,8 +1195,8 @@ async def reset_matrix_password_route(
         logger.error("Fehler beim Zurücksetzen des Matrix-Passworts für %s: %s", user_id, exc)
         raise HTTPException(status_code=502, detail=f"Passwort konnte nicht zurückgesetzt werden: {exc}")
 
-    # Preserve the other password if still present in onboarding cookie
-    existing_pws: Dict[str, str] = {}
+    # Preserve other passwords if still present in onboarding cookie
+    existing_pws: Dict[str, Any] = {}
     pw_cookie = request.cookies.get("eywa_onboarding_pw")
     if pw_cookie:
         try:
@@ -923,13 +1206,16 @@ async def reset_matrix_password_route(
 
     if target == "parent":
         existing_pws["parent_pw"] = new_pw
+        existing_pws["reset_notice"] = "Neues Passwort für deinen Eltern-Account wurde erstellt!"
     else:
-        existing_pws["child_pw"] = new_pw
-    existing_pws["reset_notice"] = (
-        f"Neues Passwort für {'deinen Eltern-Account' if target == 'parent' else family['child_name'] + 's Account'} wurde erstellt!"
-    )
+        assert target_child is not None
+        child_pws = dict(existing_pws.get("child_pws") or {})
+        child_pws[target_child["id"]] = new_pw
+        existing_pws["child_pws"] = child_pws
+        existing_pws["reset_notice"] = f"Neues Passwort für {target_child['child_name']}s Account wurde erstellt!"
 
-    resp = RedirectResponse(url="/dashboard", status_code=303)
+    redirect_url = f"/dashboard?child={child_id}" if child_id else "/dashboard"
+    resp = RedirectResponse(url=redirect_url, status_code=303)
     resp.set_cookie(
         "eywa_onboarding_pw",
         serializer.dumps(existing_pws),
@@ -943,31 +1229,16 @@ async def reset_matrix_password_route(
 
 @app.post("/account/delete")
 async def delete_account(request: Request):
-    """Deletes the family from the portal & logs out the WhatsApp bridge session."""
+    """Deletes the family and all children from the portal & logs out all WhatsApp bridge sessions."""
     family = await get_current_family(request)
     if not family or not db_pool:
         return RedirectResponse(url="/login", status_code=303)
 
-    # Best-effort logout from mautrix-whatsapp Provisioning API
-    try:
-        headers = {"Authorization": f"Bearer {WHATSAPP_PROVISIONING_SECRET}"}
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            logins_resp = await client.get(
-                f"{WHATSAPP_BRIDGE_URL}/_matrix/provision/v3/logins",
-                params={"user_id": family["child_user_id"]},
-                headers=headers,
-            )
-            if logins_resp.status_code == 200:
-                for login_id in logins_resp.json().get("login_ids", []):
-                    await client.post(
-                        f"{WHATSAPP_BRIDGE_URL}/_matrix/provision/v3/logout/{login_id}",
-                        params={"user_id": family["child_user_id"]},
-                        headers=headers,
-                    )
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Bridge-Logout beim Löschen übersprungen: %s", exc)
+    children = await get_family_children(family["id"])
+    for c in children:
+        await _logout_whatsapp_bridge(c["child_user_id"])
 
-    # Remove family row (eywa-guardian automatically stops the FamilyObserver within 10s)
+    # Remove family row (cascades to children & family_rooms; eywa-guardian stops observers within 10s)
     await db_pool.execute("DELETE FROM families WHERE id = $1", family["id"])
 
     resp = RedirectResponse(url="/", status_code=303)

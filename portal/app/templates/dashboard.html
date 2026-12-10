@@ -1,14 +1,56 @@
 {% extends "base.html" %}
 {% block title %}Familien-Dashboard — eywa.chat{% endblock %}
 {% block content %}
-<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.1rem;">
   <div>
-    <h1 style="margin:0;">🛡️ Dashboard für {{ family.child_name }}</h1>
+    <h1 style="margin:0;">🛡️ Familien-Dashboard{% if active_child %}: {{ active_child.child_name }}{% endif %}</h1>
     <p class="muted" style="margin:0.25rem 0 0;">Angemeldet als {{ family.email }}</p>
   </div>
   <form method="post" action="/logout">
     <button type="submit" class="btn btn-outline">Abmelden</button>
   </form>
+</div>
+
+<div class="card" style="padding:0.9rem 1.1rem; margin-bottom:1.35rem; background:#fff;">
+  <div style="display:flex; align-items:center; flex-wrap:wrap; gap:0.6rem; justify-content:space-between;">
+    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:0.55rem;">
+      <strong style="margin-right:0.2rem;">👨‍👩‍👧‍👦 Deine Kinder:</strong>
+      {% for c in children %}
+        <a href="/dashboard?child={{ c.id }}"
+           class="btn {% if active_child and c.id == active_child.id %}btn-primary{% else %}btn-outline{% endif %}"
+           style="padding:0.42rem 0.9rem; font-size:0.92rem; text-decoration:none;">
+          🧒 {{ c.child_name }} ({{ c.child_age }})
+          {% if c.whatsapp_connected %}<span title="WhatsApp verbunden" style="margin-left:0.25rem;">✅</span>{% endif %}
+        </a>
+      {% endfor %}
+    </div>
+    {% if can_add_child %}
+      <button type="button" class="btn btn-secondary" style="padding:0.42rem 0.9rem; font-size:0.92rem;"
+              onclick="const f=document.getElementById('add-child-form'); f.style.display = f.style.display === 'none' ? 'block' : 'none';">
+        ➕ Weiteres Kind hinzufügen
+      </button>
+    {% endif %}
+  </div>
+
+  {% if can_add_child %}
+    <form id="add-child-form" method="post" action="/children/add"
+          style="display:none; margin-top:1rem; padding-top:1rem; border-top:2px dashed var(--ink);">
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+        <div style="flex:2; min-width:180px;">
+          <label for="new-child-name" style="margin-bottom:0.25rem;">Vorname des Kindes</label>
+          <input id="new-child-name" name="child_name" type="text" required maxlength="40" placeholder="z. B. Max" style="margin-bottom:0;">
+        </div>
+        <div style="flex:1; min-width:110px; max-width:140px;">
+          <label for="new-child-age" style="margin-bottom:0.25rem;">Alter</label>
+          <input id="new-child-age" name="child_age" type="number" min="6" max="18" value="12" required style="margin-bottom:0;">
+        </div>
+        <button type="submit" class="btn btn-primary">🧒 Kind anlegen</button>
+      </div>
+      <p class="muted" style="font-size:0.84rem; margin:0.55rem 0 0;">
+        Erstellt automatisch einen eigenen, isolierten Schutz-Account für dieses Kind (max. {{ max_children }} Kinder pro Familie).
+      </p>
+    </form>
+  {% endif %}
 </div>
 
 {% if onboarding_pws %}
@@ -25,24 +67,24 @@
 
 <div class="grid grid-2" style="margin-bottom:1.5rem;">
   <div class="card">
-    <h2 style="margin-top:0;">1. WhatsApp per QR-Code verbinden</h2>
+    <h2 style="margin-top:0;">1. WhatsApp für {{ active_child.child_name }} verbinden</h2>
     <p class="muted">
-      Öffne <strong>WhatsApp</strong> auf dem Handy deines Kindes → <em>Verknüpfte Geräte → Gerät verknüpfen</em> und scanne diesen QR-Code.
+      Öffne <strong>WhatsApp</strong> auf dem Handy von <strong>{{ active_child.child_name }}</strong> → <em>Verknüpfte Geräte → Gerät verknüpfen</em> und scanne diesen QR-Code.
       <strong>Danach ist der KI-Schutz sofort aktiv</strong> — dein Kind kann WhatsApp ganz normal weiternutzen (Modus 1) oder auf Element X wechseln (Modus 2).
     </p>
     <div id="qr-status" class="alert alert-info" style="display:none;"></div>
     <div id="qr-box" style="display:flex; justify-content:center; align-items:center; min-height:220px; background:#f8fafc; border-radius:12px; margin-bottom:1rem; padding:1rem;">
-      {% if family.whatsapp_connected %}
+      {% if active_child.whatsapp_connected %}
         <div style="text-align:center;">
           <div style="font-size:2.5rem;">✅</div>
-          <strong>WhatsApp ist bereits verbunden!</strong>
+          <strong>WhatsApp für {{ active_child.child_name }} ist bereits verbunden!</strong>
         </div>
       {% else %}
         <span class="muted">Klicke unten auf „QR-Code laden“</span>
       {% endif %}
     </div>
     <button id="qr-btn" type="button" class="btn btn-primary" style="width:100%;" onclick="startQrFlow()">
-      📷 WhatsApp QR-Code laden
+      📷 WhatsApp QR-Code für {{ active_child.child_name }} laden
     </button>
     <p class="muted" style="font-size:0.85rem; margin-top:0.75rem;">
       💡 <strong>Hinweis für Modus 2 (Element X):</strong> WhatsApp trennt verknüpfte Geräte nach 14 Tagen Offline-Zeit. Sperre WhatsApp am besten per Bildschirmzeit/App-Sperre oder lass es auf einem Zweithandy im WLAN.
@@ -52,21 +94,29 @@
   <div class="card">
     <h2 style="margin-top:0;">2. Optional: Element X Zugangsdaten</h2>
     <p class="muted">
-      Nur nötig, wenn dein Kind <strong>Element X statt WhatsApp</strong> nutzen soll (Modus 2 — keine Kanäle/Anrufe) oder du zusätzlich Matrix-Push möchtest. Server: <code>{{ domain }}</code>
+      Nur nötig, wenn <strong>{{ active_child.child_name }}</strong> <strong>Element X statt WhatsApp</strong> nutzen soll (Modus 2 — keine Kanäle/Anrufe) oder du zusätzlich Matrix-Push möchtest. Server: <code>{{ domain }}</code>
     </p>
     <div style="background:#f8fafc; padding:0.9rem; border-radius:10px; margin-bottom:0.85rem; border:1.5px solid var(--ink);">
-      <strong>🧒 Kinder-Account ({{ family.child_name }} — für Modus 2):</strong><br>
-      Benutzer: <code>{{ family.child_user_id }}</code><br>
-      {% if onboarding_pws and onboarding_pws.child_pw %}Passwort: <code>{{ onboarding_pws.child_pw }}</code><br>{% endif %}
-      <form method="post" action="/account/reset-matrix-password" style="margin-top:0.65rem;" onsubmit="return confirm('Neues Passwort für {{ family.child_name }}s Account generieren?');">
+      <strong>🧒 Kinder-Account ({{ active_child.child_name }} — für Modus 2):</strong><br>
+      Benutzer: <code>{{ active_child.child_user_id }}</code><br>
+      {% if active_child_pw %}Passwort: <code>{{ active_child_pw }}</code><br>{% endif %}
+      <form method="post" action="/account/reset-matrix-password" style="margin-top:0.65rem;" onsubmit="return confirm('Neues Passwort für {{ active_child.child_name }}s Account generieren?');">
         <input type="hidden" name="target" value="child">
+        <input type="hidden" name="child_id" value="{{ active_child.id }}">
         <button type="submit" class="btn btn-outline" style="width:100%; font-size:0.88rem; padding:0.5rem 0.9rem;">
-          🔑 Neues Kinder-Passwort generieren
+          🔑 Neues Passwort für {{ active_child.child_name }} generieren
         </button>
       </form>
+      {% if children|length > 1 %}
+        <form method="post" action="/children/{{ active_child.id }}/delete" style="margin-top:0.5rem;" onsubmit="return confirm('{{ active_child.child_name }} wirklich aus diesem Familienkonto entfernen und die WhatsApp-Verbindung trennen?');">
+          <button type="submit" class="btn btn-outline" style="width:100%; font-size:0.82rem; padding:0.4rem 0.8rem; color:var(--danger); border-color:#fecaca;">
+            🗑️ {{ active_child.child_name }} entfernen
+          </button>
+        </form>
+      {% endif %}
     </div>
     <div style="background:#f8fafc; padding:0.9rem; border-radius:10px; border:1.5px solid var(--ink);">
-      <strong>👨‍👩‍👧 Optionaler Eltern-Chat-Account:</strong><br>
+      <strong>👨‍👩‍👧 Optionaler Eltern-Chat-Account (für alle Kinder):</strong><br>
       Benutzer: <code>{{ family.parent_user_id }}</code><br>
       {% if onboarding_pws and onboarding_pws.parent_pw %}Passwort: <code>{{ onboarding_pws.parent_pw }}</code><br>{% endif %}
       <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.75rem;">
@@ -75,6 +125,7 @@
         </a>
         <form method="post" action="/account/reset-matrix-password" onsubmit="return confirm('Neues Passwort für deinen Eltern-Account generieren?');">
           <input type="hidden" name="target" value="parent">
+          <input type="hidden" name="child_id" value="{{ active_child.id }}">
           <button type="submit" class="btn btn-outline" style="width:100%; font-size:0.88rem; padding:0.5rem 0.9rem;">
             🔑 Neues Eltern-Passwort generieren
           </button>
@@ -92,9 +143,9 @@
 </div>
 
 <div class="card" style="margin-bottom:1.5rem;">
-  <h2 style="margin-top:0;">3. Bekannte Chats &amp; Vertrauenswürdige Kontakte</h2>
+  <h2 style="margin-top:0;">3. Bekannte Chats von {{ active_child.child_name }} &amp; Vertrauenswürdige Kontakte</h2>
   <p class="muted" style="margin-top:0;">
-    Hier siehst du alle erkannten WhatsApp-Kontakte &amp; Gruppen von <strong>{{ family.child_name }}</strong> (ohne Nachrichteninhalte).
+    Hier siehst du alle erkannten WhatsApp-Kontakte &amp; Gruppen von <strong>{{ active_child.child_name }}</strong> (ohne Nachrichteninhalte).
     Markiere vertraute Familienmitglieder (z. B. Mama, Papa, Oma) als <strong>vertrauenswürdig</strong>, damit keine unnötigen Warnungen ausgelöst werden — oder rufe bei Gruppen eine <strong>anonymisierte Themen-Zusammenfassung</strong> ab.
   </p>
 
@@ -182,16 +233,17 @@
 </div>
 
 <div class="card" style="border-color:#fecaca;">
-  <h3 style="margin-top:0; color:var(--danger);">Konto &amp; Daten löschen</h3>
+  <h3 style="margin-top:0; color:var(--danger);">Gesamtes Familienkonto &amp; Daten löschen</h3>
   <p class="muted">
-    Beendet den Schutz-Dienst für {{ family.child_name }}, trennt die WhatsApp-Verbindung und löscht dein Familien-Konto unwiderruflich aus unserer Datenbank.
+    Beendet den Schutz-Dienst für alle Kinder in diesem Konto, trennt alle WhatsApp-Verbindungen und löscht dein Familien-Konto unwiderruflich aus unserer Datenbank.
   </p>
-  <form method="post" action="/account/delete" onsubmit="return confirm('Möchtest du das Konto und die WhatsApp-Verknüpfung wirklich dauerhaft löschen?');">
-    <button type="submit" class="btn btn-danger">🗑️ Konto &amp; Verbindung löschen</button>
+  <form method="post" action="/account/delete" onsubmit="return confirm('Möchtest du das gesamte Familienkonto inkl. aller Kinder und WhatsApp-Verknüpfungen wirklich dauerhaft löschen?');">
+    <button type="submit" class="btn btn-danger">🗑️ Familienkonto &amp; alle Verbindungen löschen</button>
   </form>
 </div>
 
 <script>
+const ACTIVE_CHILD_ID = {{ (active_child.id if active_child else '') | tojson }};
 let qrActive = false;
 
 async function copyInviteLink(url, btn) {
@@ -272,7 +324,7 @@ async function toggleRoomTrust(checkbox) {
     const res = await fetch("/api/rooms/trust", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ room_id: roomId, is_trusted: nextTrusted }),
+      body: JSON.stringify({ child_id: ACTIVE_CHILD_ID, room_id: roomId, is_trusted: nextTrusted }),
     });
     if (!res.ok) throw new Error("Konnte Status nicht speichern.");
     if (label) label.classList.toggle("is-trusted", nextTrusted);
@@ -298,7 +350,7 @@ async function loadGroupSummary(btn) {
     const res = await fetch("/api/rooms/summary", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ room_id: roomId }),
+      body: JSON.stringify({ child_id: ACTIVE_CHILD_ID, room_id: roomId }),
     });
     const data = await safeParseJson(res);
     if (!data.ok) {
@@ -360,7 +412,11 @@ async function startQrFlow() {
   qrActive = true;
 
   try {
-    const res = await fetch("/api/whatsapp/qr/start", { method: "POST" });
+    const res = await fetch("/api/whatsapp/qr/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ child_id: ACTIVE_CHILD_ID }),
+    });
     const data = await safeParseJson(res);
     if (data.type === "paused") {
       showQrPaused();
@@ -391,7 +447,7 @@ async function pollQrStep(loginId, stepId) {
     const res = await fetch("/api/whatsapp/qr/wait", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ login_id: loginId, step_id: stepId }),
+      body: JSON.stringify({ child_id: ACTIVE_CHILD_ID, login_id: loginId, step_id: stepId }),
     });
     const data = await safeParseJson(res);
     if (data.type === "complete") {

@@ -46,13 +46,39 @@ CREATE TABLE IF NOT EXISTS families (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS children (
+    id TEXT PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+    child_user_id TEXT NOT NULL,
+    child_name TEXT NOT NULL,
+    child_age INTEGER NOT NULL DEFAULT 12,
+    child_access_token TEXT NOT NULL,
+    child_device_id TEXT NOT NULL,
+    parent_alert_room_id TEXT DEFAULT '',
+    whatsapp_connected BOOLEAN NOT NULL DEFAULT FALSE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO children (
+    id, family_id, child_user_id, child_name, child_age,
+    child_access_token, child_device_id, parent_alert_room_id,
+    whatsapp_connected, is_active, created_at
+)
+SELECT
+    id, id, child_user_id, child_name, child_age,
+    child_access_token, child_device_id, parent_alert_room_id,
+    whatsapp_connected, is_active, created_at
+FROM families
+ON CONFLICT (id) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS guardian_bot_state (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS family_rooms (
-    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+    family_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
     room_id TEXT NOT NULL,
     display_name TEXT NOT NULL,
     bridge_network TEXT NOT NULL DEFAULT 'WhatsApp',
@@ -61,6 +87,18 @@ CREATE TABLE IF NOT EXISTS family_rooms (
     first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (family_id, room_id)
 );
+
+ALTER TABLE family_rooms DROP CONSTRAINT IF EXISTS family_rooms_family_id_fkey;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'family_rooms_child_id_fkey'
+    ) THEN
+        ALTER TABLE family_rooms
+            ADD CONSTRAINT family_rooms_child_id_fkey
+            FOREIGN KEY (family_id) REFERENCES children(id) ON DELETE CASCADE;
+    END IF;
+END $$;
 """
 
 
@@ -175,11 +213,20 @@ class MultiTenantGuardianRunner:
         assert self.pool is not None
         rows = await self.pool.fetch(
             """
-            SELECT id, email, parent_user_id, child_user_id, child_name, child_age,
-                   child_access_token, child_device_id, parent_alert_room_id
-            FROM families
-            WHERE is_active = TRUE
-            ORDER BY created_at ASC
+            SELECT
+                c.id AS id,
+                f.email AS email,
+                f.parent_user_id AS parent_user_id,
+                c.child_user_id AS child_user_id,
+                c.child_name AS child_name,
+                c.child_age AS child_age,
+                c.child_access_token AS child_access_token,
+                c.child_device_id AS child_device_id,
+                c.parent_alert_room_id AS parent_alert_room_id
+            FROM children c
+            JOIN families f ON c.family_id = f.id
+            WHERE c.is_active = TRUE AND f.is_active = TRUE
+            ORDER BY c.created_at ASC
             """
         )
         result: List[FamilyConfig] = []
@@ -235,7 +282,7 @@ class MultiTenantGuardianRunner:
                         try:
                             room_id = await self.service.ensure_parent_alert_room(fam)
                             await self.pool.execute(
-                                "UPDATE families SET parent_alert_room_id = $1 WHERE id = $2",
+                                "UPDATE children SET parent_alert_room_id = $1 WHERE id = $2",
                                 room_id,
                                 fam.family_id,
                             )
