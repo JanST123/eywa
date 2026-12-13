@@ -98,7 +98,8 @@
     </p>
     <div style="background:#f8fafc; padding:0.9rem; border-radius:10px; margin-bottom:0.85rem; border:1.5px solid var(--ink);">
       <strong>🧒 Kinder-Account ({{ active_child.child_name }} — für Modus 2):</strong><br>
-      Benutzer: <code>{{ active_child.child_user_id }}</code><br>
+      Server: <code>{{ domain }}</code><br>
+      Benutzername: <code>{{ active_child.child_user_id.lstrip('@').split(':')[0] }}</code><br>
       {% if active_child_pw %}Passwort: <code>{{ active_child_pw }}</code><br>{% endif %}
       <form method="post" action="/account/reset-matrix-password" style="margin-top:0.65rem;" onsubmit="return confirm('Neues Passwort für {{ active_child.child_name }}s Account generieren?');">
         <input type="hidden" name="target" value="child">
@@ -117,7 +118,8 @@
     </div>
     <div style="background:#f8fafc; padding:0.9rem; border-radius:10px; border:1.5px solid var(--ink);">
       <strong>👨‍👩‍👧 Optionaler Eltern-Chat-Account (für alle Kinder):</strong><br>
-      Benutzer: <code>{{ family.parent_user_id }}</code><br>
+      Server: <code>{{ domain }}</code><br>
+      Benutzername: <code>{{ family.parent_user_id.lstrip('@').split(':')[0] }}</code><br>
       {% if onboarding_pws and onboarding_pws.parent_pw %}Passwort: <code>{{ onboarding_pws.parent_pw }}</code><br>{% endif %}
       <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.75rem;">
         <a href="https://chat.eywa.chat" target="_blank" rel="noopener" class="btn btn-secondary" style="width:100%;">
