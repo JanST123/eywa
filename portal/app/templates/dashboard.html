@@ -86,8 +86,13 @@
     <button id="qr-btn" type="button" class="btn btn-primary" style="width:100%;" onclick="startQrFlow()">
       📷 WhatsApp QR-Code für {{ active_child.child_name }} laden
     </button>
+    {% if active_child.whatsapp_connected %}
+      <button id="reconnect-btn" type="button" class="btn btn-outline" style="width:100%; margin-top:0.55rem; font-size:0.88rem; padding:0.5rem 0.9rem;" onclick="reconnectWhatsApp()">
+        🔄 WhatsApp trennen &amp; für Element X neu koppeln
+      </button>
+    {% endif %}
     <p class="muted" style="font-size:0.85rem; margin-top:0.75rem;">
-      💡 <strong>Hinweis für Modus 2 (Element X):</strong> WhatsApp trennt verknüpfte Geräte nach 14 Tagen Offline-Zeit. Sperre WhatsApp am besten per Bildschirmzeit/App-Sperre oder lass es auf einem Zweithandy im WLAN.
+      💡 <strong>Tipp für Modus 2 (Element X):</strong> Melde {{ active_child.child_name }} am besten <strong>zuerst in Element X</strong> an (rechts) und scanne <strong>danach</strong> den WhatsApp-QR-Code — dann sind alle Chats sofort entschlüsselt. Falls du erst später zu Element X wechselst, nutze einfach „trennen &amp; neu koppeln“.
     </p>
   </div>
 
@@ -401,6 +406,32 @@ function showQrPaused() {
   btn.textContent = "🔄 Neuen QR-Code laden";
   btn.disabled = false;
   qrActive = false;
+}
+
+async function reconnectWhatsApp() {
+  if (!confirm("Bestehende WhatsApp-Verbindung trennen und direkt einen neuen QR-Code zum Neuverknüpfen laden?\n\nTipp: Melde dein Kind vorher in Element X an, damit neue & synchronisierte Chats direkt lesbar sind.")) {
+    return;
+  }
+  const reconBtn = document.getElementById("reconnect-btn");
+  const status = document.getElementById("qr-status");
+  if (reconBtn) reconBtn.disabled = true;
+  status.style.display = "block";
+  status.className = "alert alert-info";
+  status.textContent = "Trenne alte WhatsApp-Verbindung...";
+  try {
+    const res = await fetch("/api/whatsapp/reconnect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ child_id: ACTIVE_CHILD_ID }),
+    });
+    if (!res.ok) throw new Error("Verbindung konnte nicht getrennt werden.");
+    await startQrFlow();
+  } catch (err) {
+    status.className = "alert alert-error";
+    status.textContent = "Fehler: " + err.message;
+  } finally {
+    if (reconBtn) reconBtn.disabled = false;
+  }
 }
 
 async function startQrFlow() {

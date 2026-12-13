@@ -1063,6 +1063,39 @@ async def api_room_summary(request: Request) -> JSONResponse:
         )
 
 
+@app.post("/api/whatsapp/reconnect")
+async def whatsapp_reconnect(request: Request) -> JSONResponse:
+    """Logs out existing WhatsApp bridge session(s) for a child so the parent can cleanly re-link (e.g. for Mode 2 / Element X)."""
+    family = await get_current_family(request)
+    if not family:
+        raise HTTPException(status_code=401, detail="Nicht angemeldet.")
+
+    child_id = None
+    try:
+        body = await request.json()
+        if isinstance(body, dict):
+            child_id = body.get("child_id") or None
+    except Exception:  # noqa: BLE001
+        pass
+
+    child = await resolve_child_for_family(family["id"], child_id)
+    if not child:
+        raise HTTPException(status_code=404, detail="Kind nicht gefunden.")
+
+    await _logout_whatsapp_bridge(child["child_user_id"])
+    if db_pool:
+        await db_pool.execute(
+            "UPDATE children SET whatsapp_connected = FALSE WHERE id = $1",
+            child["id"],
+        )
+        if child["id"] == family["id"]:
+            await db_pool.execute(
+                "UPDATE families SET whatsapp_connected = FALSE WHERE id = $1",
+                family["id"],
+            )
+    return JSONResponse(content={"ok": True})
+
+
 @app.post("/api/whatsapp/qr/start")
 async def whatsapp_qr_start(request: Request) -> JSONResponse:
     """Starts a WhatsApp QR-Code login via mautrix-whatsapp Provisioning API v3."""
