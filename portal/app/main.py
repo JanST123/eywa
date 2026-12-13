@@ -424,6 +424,16 @@ async def landing(request: Request):
     )
 
 
+@app.get("/element-x", response_class=HTMLResponse)
+async def element_x_comparison_page(request: Request):
+    family = await get_current_family(request)
+    return templates.TemplateResponse(
+        request=request,
+        name="element_x.html",
+        context={"family": family, "domain": MATRIX_DOMAIN},
+    )
+
+
 @app.get("/datenschutz", response_class=HTMLResponse)
 async def privacy_page(request: Request):
     family = await get_current_family(request)
