@@ -1,0 +1,371 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: eywa-guardian
+  namespace: eywa
+  labels:
+    app.kubernetes.io/name: eywa-guardian
+    app.kubernetes.io/part-of: eywa
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: eywa-guardian
+  namespaceSelector:
+    matchNames:
+      - eywa
+  endpoints:
+    - port: internal-http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: eywa-alerts
+  namespace: eywa
+  labels:
+    app.kubernetes.io/part-of: eywa
+spec:
+  groups:
+    - name: eywa.rules
+      rules:
+        - alert: EywaGuardianDown
+          expr: absent(eywa_guardian_up{namespace="eywa"}) or eywa_guardian_up{namespace="eywa"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            service: eywa
+          annotations:
+            summary: "eywa-guardian ist nicht erreichbar"
+            description: "Der eywa-guardian Dienst im Namespace eywa liefert seit mehr als 2 Minuten keine Metriken."
+
+        - alert: EywaPodNotReady
+          expr: kube_pod_status_ready{namespace="eywa", condition="true"} == 0
+          for: 5m
+          labels:
+            severity: warning
+            service: eywa
+          annotations:
+            summary: "Eywa Pod {{ $labels.pod }} ist nicht Ready"
+            description: "Der Pod {{ $labels.pod }} im Namespace eywa ist seit über 5 Minuten nicht bereit."
+
+        - alert: EywaPodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total{namespace="eywa"}[15m]) > 3
+          for: 2m
+          labels:
+            severity: critical
+            service: eywa
+          annotations:
+            summary: "Eywa Pod {{ $labels.pod }} startet wiederholt neu"
+            description: "Container {{ $labels.container }} in Pod {{ $labels.pod }} hatte in den letzten 15 Minuten mehr als 3 Restarts."
+
+        - alert: EywaGeminiAiErrors
+          expr: increase(eywa_ai_scans_total{namespace="eywa", status="error"}[15m]) >= 3
+          for: 2m
+          labels:
+            severity: warning
+            service: eywa
+          annotations:
+            summary: "Fehler bei Gemini KI-Sicherheitsprüfungen (eywa)"
+            description: "In den letzten 15 Minuten sind mindestens 3 Gemini-Scans fehlgeschlagen."
+
+        - alert: EywaSmtpEmailErrors
+          expr: increase(eywa_emails_sent_total{namespace="eywa", status="error"}[15m]) >= 2
+          for: 2m
+          labels:
+            severity: warning
+            service: eywa
+          annotations:
+            summary: "SMTP E-Mail-Versandfehler bei eywa-guardian"
+            description: "In den letzten 15 Minuten sind mindestens 2 Benachrichtigungs-E-Mails fehlgeschlagen."
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-eywa
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: eywa
+data:
+  eywa-overview.json: |
+    {
+      "uid": "eywa-overview",
+      "title": "eywa.chat — Übersicht & KI-Schutz",
+      "tags": ["eywa", "matrix", "whatsapp", "ai"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "30s",
+      "editable": true,
+      "time": { "from": "now-24h", "to": "now" },
+      "templating": {
+        "list": [
+          {
+            "name": "datasource",
+            "type": "datasource",
+            "query": "prometheus",
+            "current": {},
+            "hide": 0,
+            "refresh": 1
+          }
+        ]
+      },
+      "panels": [
+        {
+          "type": "row",
+          "title": "👨‍👩‍👧‍👦 Konten, Kinder & Adoption",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+          "id": 100
+        },
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Eltern-Konten",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+          "targets": [{ "expr": "eywa_families_total{namespace=\"eywa\"}", "refId": "A" }],
+          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "purple" }, "unit": "none" } }
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Kinder-Konten",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+          "targets": [{ "expr": "eywa_children_total{namespace=\"eywa\"}", "refId": "A" }],
+          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" }, "unit": "none" } }
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "WhatsApp Verbunden",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+          "targets": [{ "expr": "eywa_children_whatsapp_connected_total{namespace=\"eywa\"}", "refId": "A" }],
+          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" }, "unit": "none" } }
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Aktive Observer",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+          "targets": [{ "expr": "eywa_active_observers{namespace=\"eywa\"}", "refId": "A" }],
+          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "blue" }, "unit": "none" } }
+        },
+        {
+          "id": 5,
+          "type": "stat",
+          "title": "Geschützte Chats",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+          "targets": [{ "expr": "sum(eywa_rooms_total{namespace=\"eywa\", trusted=\"false\"})", "refId": "A" }],
+          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "light-orange" }, "unit": "none" } }
+        },
+        {
+          "id": 6,
+          "type": "stat",
+          "title": "Vertrauenswürdige Chats",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+          "targets": [{ "expr": "sum(eywa_rooms_total{namespace=\"eywa\", trusted=\"true\"})", "refId": "A" }],
+          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "semi-dark-green" }, "unit": "none" } }
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Registrierte Konten & WhatsApp-Status im Zeitverlauf",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 5 },
+          "targets": [
+            { "expr": "eywa_families_total{namespace=\"eywa\"}", "legendFormat": "Eltern-Konten", "refId": "A" },
+            { "expr": "eywa_children_total{namespace=\"eywa\"}", "legendFormat": "Kinder-Konten", "refId": "B" },
+            { "expr": "eywa_children_whatsapp_connected_total{namespace=\"eywa\"}", "legendFormat": "WhatsApp verbunden", "refId": "C" },
+            { "expr": "eywa_invites_total{namespace=\"eywa\", status=\"used\"}", "legendFormat": "Eingelöste Invites", "refId": "D" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "none", "custom": { "fillOpacity": 15, "lineWidth": 2 } } }
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Bekannte Chats (Gruppen vs. Direktchats)",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 5 },
+          "targets": [
+            { "expr": "eywa_rooms_total{namespace=\"eywa\", type=\"group\", trusted=\"false\"}", "legendFormat": "Gruppen (geschützt)", "refId": "A" },
+            { "expr": "eywa_rooms_total{namespace=\"eywa\", type=\"group\", trusted=\"true\"}", "legendFormat": "Gruppen (vertrauenswürdig)", "refId": "B" },
+            { "expr": "eywa_rooms_total{namespace=\"eywa\", type=\"direct\", trusted=\"false\"}", "legendFormat": "Direktchats (geschützt)", "refId": "C" },
+            { "expr": "eywa_rooms_total{namespace=\"eywa\", type=\"direct\", trusted=\"true\"}", "legendFormat": "Direktchats (vertrauenswürdig)", "refId": "D" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "none", "custom": { "fillOpacity": 15, "lineWidth": 2 } } }
+        },
+        {
+          "type": "row",
+          "title": "🤖 KI-Analyse (Gemini) & Jugendschutz-Ereignisse",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 12 },
+          "id": 101
+        },
+        {
+          "id": 9,
+          "type": "stat",
+          "title": "Empfangene Nachrichten (24h)",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 0, "y": 13 },
+          "targets": [{ "expr": "round(increase(eywa_messages_received_total{namespace=\"eywa\"}[24h]))", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "none" } }
+        },
+        {
+          "id": 10,
+          "type": "stat",
+          "title": "KI-analysierte Nachrichten (24h)",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 4, "y": 13 },
+          "targets": [{ "expr": "round(increase(eywa_ai_messages_analyzed_total{namespace=\"eywa\"}[24h]))", "refId": "A" }],
+          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "purple" }, "unit": "none" } }
+        },
+        {
+          "id": 11,
+          "type": "stat",
+          "title": "Gemini KI-Scans (24h)",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 8, "y": 13 },
+          "targets": [{ "expr": "round(increase(eywa_ai_scans_total{namespace=\"eywa\", status=\"ok\"}[24h]))", "refId": "A" }],
+          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" }, "unit": "none" } }
+        },
+        {
+          "id": 12,
+          "type": "stat",
+          "title": "Gruppen-Zusammenfassungen (24h)",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 12, "y": 13 },
+          "targets": [{ "expr": "round(increase(eywa_ai_summaries_total{namespace=\"eywa\", status=\"ok\"}[24h]))", "refId": "A" }],
+          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "blue" }, "unit": "none" } }
+        },
+        {
+          "id": 13,
+          "type": "stat",
+          "title": "Warnungen gesendet (24h)",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 16, "y": 13 },
+          "targets": [{ "expr": "round(sum(increase(eywa_alerts_sent_total{namespace=\"eywa\"}[24h])))", "refId": "A" }],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "orange", "value": 1 },
+                  { "color": "red", "value": 5 }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": 14,
+          "type": "stat",
+          "title": "Neue Kontakte gemeldet (24h)",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 4, "w": 4, "x": 20, "y": 13 },
+          "targets": [{ "expr": "round(increase(eywa_new_room_notifications_total{namespace=\"eywa\"}[24h]))", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "none" } }
+        },
+        {
+          "id": 15,
+          "type": "timeseries",
+          "title": "Nachrichten- & KI-Durchsatz (pro Stunde)",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 17 },
+          "targets": [
+            { "expr": "increase(eywa_messages_received_total{namespace=\"eywa\"}[1h])", "legendFormat": "Empfangene Nachrichten / h", "refId": "A" },
+            { "expr": "increase(eywa_ai_messages_analyzed_total{namespace=\"eywa\"}[1h])", "legendFormat": "KI-analysierte Nachrichten / h", "refId": "B" },
+            { "expr": "increase(eywa_ai_scans_total{namespace=\"eywa\", status=\"ok\"}[1h])", "legendFormat": "KI-Scans (OK) / h", "refId": "C" },
+            { "expr": "increase(eywa_ai_scans_total{namespace=\"eywa\", status=\"error\"}[1h])", "legendFormat": "KI-Scans (Fehler) / h", "refId": "D" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "none", "custom": { "fillOpacity": 15, "lineWidth": 2 } } }
+        },
+        {
+          "id": 16,
+          "type": "timeseries",
+          "title": "Gemini KI-Latenz (Ø Sek.) & E-Mail-Versand",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 17 },
+          "targets": [
+            {
+              "expr": "rate(eywa_ai_scan_duration_seconds_sum{namespace=\"eywa\"}[15m]) / clamp_min(rate(eywa_ai_scan_duration_seconds_count{namespace=\"eywa\"}[15m]), 0.0001)",
+              "legendFormat": "Ø Gemini Scan-Dauer (s)",
+              "refId": "A"
+            },
+            { "expr": "increase(eywa_emails_sent_total{namespace=\"eywa\", status=\"ok\"}[1h])", "legendFormat": "E-Mails gesendet ({{type}}) / h", "refId": "B" },
+            { "expr": "increase(eywa_emails_sent_total{namespace=\"eywa\", status=\"error\"}[1h])", "legendFormat": "E-Mail Fehler ({{type}}) / h", "refId": "C" }
+          ],
+          "fieldConfig": { "defaults": { "custom": { "fillOpacity": 10, "lineWidth": 2 } } }
+        },
+        {
+          "type": "row",
+          "title": "☸️ Cluster & Pod Gesundheit (Namespace eywa)",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 },
+          "id": 102
+        },
+        {
+          "id": 17,
+          "type": "timeseries",
+          "title": "Pod CPU Usage (Cores)",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 7, "w": 8, "x": 0, "y": 25 },
+          "targets": [
+            {
+              "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"eywa\", container!=\"\"}[5m]))",
+              "legendFormat": "{{pod}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": { "defaults": { "unit": "short", "custom": { "fillOpacity": 10, "lineWidth": 2 } } }
+        },
+        {
+          "id": 18,
+          "type": "timeseries",
+          "title": "Pod Memory Usage",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 7, "w": 8, "x": 8, "y": 25 },
+          "targets": [
+            {
+              "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"eywa\", container!=\"\"})",
+              "legendFormat": "{{pod}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": { "defaults": { "unit": "bytes", "custom": { "fillOpacity": 10, "lineWidth": 2 } } }
+        },
+        {
+          "id": 19,
+          "type": "stat",
+          "title": "Pod Restarts (24h)",
+          "datasource": { "type": "prometheus", "uid": "$datasource" },
+          "gridPos": { "h": 7, "w": 8, "x": 16, "y": 25 },
+          "targets": [
+            {
+              "expr": "round(sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=\"eywa\"}[24h])))",
+              "legendFormat": "{{pod}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "orange", "value": 1 },
+                  { "color": "red", "value": 3 }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }

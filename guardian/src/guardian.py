@@ -8,6 +8,7 @@ import html
 import logging
 from pathlib import Path
 import re
+import time
 from typing import Dict, List, Optional
 
 from nio import (
@@ -39,6 +40,7 @@ from src.bridge_detector import BridgeDetector, BridgedRoomInfo
 from src.buffer import RoomMessageBuffer
 from src.config import AppConfig, FamilyConfig, MatrixAccountConfig
 from src.emailer import EmailNotifier
+from src.metrics import metrics
 from src.models import EphemeralMessage, RiskCategory, SafetyAnalysisResult, SeverityLevel
 from src.sas_verifier import SasVerificationManager
 from src.state import KnownRoomRecord, StateStore
@@ -262,12 +264,14 @@ class FamilyObserver:
             f"💡 *Tipp: Falls das ein Familienmitglied oder vertrauter Kontakt ist, kannst du ihn im Dashboard auf eywa.chat oder mit `!trust {info.display_name}` als vertrauenswürdig markieren.*"
         )
         await self.bot_service.send_parent_message(self.family, msg)
+        metrics.inc_new_room_notification()
         if self.family.parent_email and self.bot_service.emailer.enabled:
-            await self.bot_service.emailer.send_new_room_email(
+            sent = await self.bot_service.emailer.send_new_room_email(
                 to_email=self.family.parent_email,
                 child_name=self.family.child_name,
                 info=info,
             )
+            metrics.inc_email_sent("new_room", bool(sent))
 
     async def on_message_event(self, room: MatrixRoom, event: RoomMessageText | RoomMessageMedia) -> None:
         """Buffers incoming decrypted text/media messages in RAM for periodic safety analysis."""
@@ -325,6 +329,7 @@ class FamilyObserver:
             timestamp=ts,
             media_type=media_type,
         )
+        metrics.inc_message_received()
 
         if buf.should_trigger_scan(
             batch_threshold=self.app_config.analysis.batch_message_threshold,
@@ -411,13 +416,16 @@ class FamilyObserver:
                 count,
             )
 
+            t0 = time.monotonic()
             try:
                 result = await self.analyzer.analyze_chat_window(
                     anonymized_transcript=transcript,
                     room_type_label=info.chat_type_label_de,
                     child_age=self.family.child_age,
                 )
+                metrics.record_ai_scan(ok=True, message_count=count, duration_seconds=time.monotonic() - t0)
             except Exception as exc:  # noqa: BLE001
+                metrics.record_ai_scan(ok=False, message_count=count, duration_seconds=time.monotonic() - t0)
                 logger.error("Fehler bei der Gemini-Sicherheitsanalyse für %s: %s", room_id, exc)
                 return None
 
@@ -484,14 +492,16 @@ class FamilyObserver:
             f"{cooldown_note}"
         )
         await self.bot_service.send_parent_message(self.family, msg)
+        metrics.inc_alert_sent(result.severity)
         if self.family.parent_email and self.bot_service.emailer.enabled:
-            await self.bot_service.emailer.send_safety_alert_email(
+            sent = await self.bot_service.emailer.send_safety_alert_email(
                 to_email=self.family.parent_email,
                 child_name=self.family.child_name,
                 info=info,
                 result=result,
                 cooldown_days=cooldown_days,
             )
+            metrics.inc_email_sent("alert", bool(sent))
 
     async def fetch_recent_room_messages_anonymized(
         self,
@@ -998,7 +1008,9 @@ class MatrixGuardianService:
                 group_name=target.display_name,
                 child_age=observer.family.child_age,
             )
+            metrics.inc_ai_summary(ok=True)
         except Exception as exc:  # noqa: BLE001
+            metrics.inc_ai_summary(ok=False)
             logger.error("Fehler bei Gruppen-Zusammenfassung: %s", exc)
             await self.send_parent_message(
                 observer.family,

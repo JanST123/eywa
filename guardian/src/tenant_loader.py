@@ -25,6 +25,7 @@ from src.config import (
     StorageConfig,
 )
 from src.guardian import FamilyObserver, MatrixGuardianService
+from src.metrics import metrics
 
 logger = logging.getLogger(__name__)
 
@@ -396,6 +397,15 @@ class MultiTenantGuardianRunner:
         async def handle_health(_: web.Request) -> web.Response:
             return web.json_response({"status": "ok"})
 
+        async def handle_metrics(_: web.Request) -> web.Response:
+            active_obs = len(self.service.observers) if self.service else 0
+            payload = await metrics.render_prometheus(self.pool, active_obs)
+            return web.Response(
+                text=payload,
+                content_type="text/plain",
+                charset="utf-8",
+            )
+
         async def handle_summary(request: web.Request) -> web.Response:
             if not _authorized(request):
                 return web.json_response({"error": "Unauthorized"}, status=401)
@@ -438,7 +448,9 @@ class MultiTenantGuardianRunner:
                     group_name=group_name,
                     child_age=observer.family.child_age,
                 )
+                metrics.inc_ai_summary(ok=True)
             except Exception as exc:  # noqa: BLE001
+                metrics.inc_ai_summary(ok=False)
                 logger.error("Fehler bei interner Gruppen-Zusammenfassung: %s", exc)
                 return web.json_response({"ok": False, "error": f"KI-Fehler: {exc}"}, status=500)
 
@@ -457,6 +469,7 @@ class MultiTenantGuardianRunner:
 
         app = web.Application()
         app.router.add_get("/health", handle_health)
+        app.router.add_get("/metrics", handle_metrics)
         app.router.add_post("/internal/summary", handle_summary)
         runner = web.AppRunner(app)
         await runner.setup()
