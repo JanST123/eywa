@@ -41,7 +41,9 @@ spec:
             description: "Der eywa-guardian Dienst im Namespace eywa liefert seit mehr als 2 Minuten keine Metriken."
 
         - alert: EywaPodNotReady
-          expr: kube_pod_status_ready{namespace="eywa", condition="true"} == 0
+          expr: |
+            (kube_pod_status_ready{namespace="eywa", condition="true"} == 0)
+            unless on(pod, namespace) (kube_pod_status_phase{namespace="eywa", phase="Succeeded"} == 1)
           for: 5m
           labels:
             severity: warning
