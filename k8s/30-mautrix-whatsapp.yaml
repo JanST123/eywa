@@ -17,6 +17,18 @@ data:
     bridge:
       command_prefix: "!wa"
       personal_filtering_spaces: false
+      cleanup_on_logout:
+        enabled: true
+        manual:
+          private: delete
+          relayed: nothing
+          shared_no_users: delete
+          shared_has_users: kick
+        bad_credentials:
+          private: nothing
+          relayed: nothing
+          shared_no_users: nothing
+          shared_has_users: nothing
       relay:
         enabled: false
       permissions:
