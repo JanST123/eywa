@@ -360,6 +360,22 @@ async def reset_matrix_password(user_id: str, new_password: str) -> None:
         resp.raise_for_status()
 
 
+async def deactivate_matrix_user(user_id: str) -> None:
+    """Best-effort deactivation and erasure of a Matrix user on Synapse via Admin API."""
+    try:
+        admin_token = await get_synapse_admin_token()
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(
+                f"{MATRIX_HOMESERVER_URL}/_synapse/admin/v1/deactivate/{user_id}",
+                headers={"Authorization": f"Bearer {admin_token}"},
+                json={"erase": True},
+            )
+            if resp.status_code >= 400:
+                logger.warning("Synapse-Deaktivierung für %s fehlgeschlagen (%s): %s", user_id, resp.status_code, resp.text)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Synapse-Deaktivierung für %s übersprungen: %s", user_id, exc)
+
+
 async def login_matrix_observer(user_id: str, password: str) -> Dict[str, str]:
     async with httpx.AsyncClient(timeout=20.0) as client:
         resp = await client.post(
@@ -915,6 +931,7 @@ async def delete_child_route(request: Request, child_id: str):
         )
 
     await _logout_whatsapp_bridge(target["child_user_id"])
+    await deactivate_matrix_user(target["child_user_id"])
     await db_pool.execute(
         "DELETE FROM children WHERE id = $1 AND family_id = $2",
         child_id,
@@ -1280,6 +1297,8 @@ async def delete_account(request: Request):
     children = await get_family_children(family["id"])
     for c in children:
         await _logout_whatsapp_bridge(c["child_user_id"])
+        await deactivate_matrix_user(c["child_user_id"])
+    await deactivate_matrix_user(family["parent_user_id"])
 
     # Remove family row (cascades to children & family_rooms; eywa-guardian stops observers within 10s)
     await db_pool.execute("DELETE FROM families WHERE id = $1", family["id"])
