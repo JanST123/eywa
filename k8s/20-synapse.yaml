@@ -59,10 +59,11 @@ data:
       - /data/whatsapp-registration.yaml
       - /data/doublepuppet-registration.yaml
 
-    # Enable MSC3202 for modern End-to-Bridge Encryption (E2BE)
+    # Enable MSC3202 + MSC2409 for modern End-to-Bridge Encryption (E2BE)
     experimental_features:
       msc3202_device_masquerading: true
       msc3202_transaction_extensions: true
+      msc2409_to_device_messages_enabled: true
 
     # Privacy & Noise reduction
     report_stats: false
