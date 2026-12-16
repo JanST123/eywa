@@ -200,6 +200,8 @@ class FamilyObserver:
         """Checks all currently joined rooms of the child and alerts parents on newly discovered ones."""
         existing_known = await self.state.list_known_rooms(self.family.family_id)
         is_very_first_boot = is_initial_boot and len(existing_known) == 0
+        in_grace_window = await self.bot_service.is_in_initial_sync_grace(self.family.family_id)
+        active_bridged_room_ids: List[str] = []
 
         for room_id, room in list(self.client.rooms.items()):
             # Never monitor the parent alert room itself
@@ -220,6 +222,8 @@ class FamilyObserver:
             ):
                 continue
 
+            active_bridged_room_ids.append(room_id)
+
             is_new = await self.state.register_room(
                 room_id=room_id,
                 family_id=self.family.family_id,
@@ -236,8 +240,17 @@ class FamilyObserver:
                 is_group_chat=info.is_group_chat,
             )
 
-            if is_new and not is_very_first_boot:
+            if is_new and not is_very_first_boot and not in_grace_window:
                 await self.send_new_room_notification(info)
+            elif is_new and in_grace_window:
+                logger.info(
+                    "[%s] Initial-Sync-Kulanzzeit: bestehender Chat '%s' still registriert (keine Neuer-Chat-Mail).",
+                    self.family.family_id,
+                    info.display_name,
+                )
+
+        # Remove departed/deleted rooms from PostgreSQL so reconnected rooms never appear twice in the Dashboard
+        await self.bot_service.prune_stale_pg_rooms(self.family.family_id, active_bridged_room_ids)
 
         if is_very_first_boot:
             known_now = await self.state.list_known_rooms(self.family.family_id)
@@ -304,7 +317,14 @@ class FamilyObserver:
                 is_group_chat=info.is_group_chat,
             )
             if is_new:
-                await self.send_new_room_notification(info)
+                if not await self.bot_service.is_in_initial_sync_grace(self.family.family_id):
+                    await self.send_new_room_notification(info)
+                else:
+                    logger.info(
+                        "[%s] Initial-Sync-Kulanzzeit: bestehender Chat '%s' still registriert.",
+                        self.family.family_id,
+                        info.display_name,
+                    )
 
         sender_name = room.user_name(event.sender) or event.sender
         ts = datetime.fromtimestamp(event.server_timestamp / 1000.0, tz=timezone.utc)
@@ -643,6 +663,53 @@ class MatrixGuardianService:
         }
         self._bot_initial_sync_done = False
         self._stopping = False
+
+    async def is_in_initial_sync_grace(self, family_id: str, grace_seconds: int = 180) -> bool:
+        """
+        Returns True while a child is within the initial WhatsApp history-sync window
+        (e.g. 3 minutes after QR pairing), so pre-existing WhatsApp chats are registered
+        silently without flooding parents with 'new chat' emails.
+        """
+        if not self.pg_pool:
+            return False
+        try:
+            row = await self.pg_pool.fetchrow(
+                "SELECT whatsapp_connected, whatsapp_connected_at FROM children WHERE id = $1",
+                family_id,
+            )
+            if not row:
+                return False
+            connected_at = row["whatsapp_connected_at"]
+            if connected_at is None:
+                # QR pairing in progress (not yet marked complete) -> suppress history-sync flood
+                return not bool(row["whatsapp_connected"])
+            elapsed = (datetime.now(timezone.utc) - connected_at).total_seconds()
+            return elapsed < grace_seconds
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Fehler bei Initial-Sync-Kulanzprüfung für %s: %s", family_id, exc)
+            return False
+
+    async def prune_stale_pg_rooms(self, family_id: str, active_room_ids: List[str]) -> None:
+        """Removes departed/deleted rooms from PostgreSQL family_rooms to prevent duplicates after reconnect."""
+        if not self.pg_pool:
+            return
+        try:
+            if active_room_ids:
+                await self.pg_pool.execute(
+                    """
+                    DELETE FROM family_rooms
+                    WHERE family_id = $1 AND NOT (room_id = ANY($2::text[]))
+                    """,
+                    family_id,
+                    active_room_ids,
+                )
+            else:
+                await self.pg_pool.execute(
+                    "DELETE FROM family_rooms WHERE family_id = $1",
+                    family_id,
+                )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Fehler beim Bereinigen alter family_rooms für %s: %s", family_id, exc)
 
     async def sync_room_to_pg(
         self,

@@ -94,9 +94,12 @@ CREATE TABLE IF NOT EXISTS children (
     child_device_id TEXT NOT NULL,
     parent_alert_room_id TEXT DEFAULT '',
     whatsapp_connected BOOLEAN NOT NULL DEFAULT FALSE,
+    whatsapp_connected_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE children ADD COLUMN IF NOT EXISTS whatsapp_connected_at TIMESTAMPTZ;
+UPDATE children SET whatsapp_connected_at = created_at WHERE whatsapp_connected = TRUE AND whatsapp_connected_at IS NULL;
 INSERT INTO children (
     id, family_id, child_user_id, child_name, child_age,
     child_access_token, child_device_id, parent_alert_room_id,
@@ -1101,8 +1104,9 @@ async def whatsapp_reconnect(request: Request) -> JSONResponse:
 
     await _logout_whatsapp_bridge(child["child_user_id"])
     if db_pool:
+        await db_pool.execute("DELETE FROM family_rooms WHERE family_id = $1", child["id"])
         await db_pool.execute(
-            "UPDATE children SET whatsapp_connected = FALSE WHERE id = $1",
+            "UPDATE children SET whatsapp_connected = FALSE, whatsapp_connected_at = NULL WHERE id = $1",
             child["id"],
         )
         if child["id"] == family["id"]:
@@ -1205,7 +1209,7 @@ async def whatsapp_qr_wait(request: Request) -> JSONResponse:
     step_type = data.get("type")
     if step_type == "complete" and db_pool:
         await db_pool.execute(
-            "UPDATE children SET whatsapp_connected = TRUE WHERE id = $1",
+            "UPDATE children SET whatsapp_connected = TRUE, whatsapp_connected_at = NOW() WHERE id = $1",
             child["id"],
         )
         if child["id"] == family["id"]:

@@ -43,9 +43,13 @@ CREATE TABLE IF NOT EXISTS families (
     child_device_id TEXT NOT NULL,
     parent_alert_room_id TEXT DEFAULT '',
     whatsapp_connected BOOLEAN NOT NULL DEFAULT FALSE,
+    whatsapp_connected_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE children ADD COLUMN IF NOT EXISTS whatsapp_connected_at TIMESTAMPTZ;
+UPDATE children SET whatsapp_connected_at = created_at WHERE whatsapp_connected = TRUE AND whatsapp_connected_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS children (
     id TEXT PRIMARY KEY,
@@ -57,9 +61,13 @@ CREATE TABLE IF NOT EXISTS children (
     child_device_id TEXT NOT NULL,
     parent_alert_room_id TEXT DEFAULT '',
     whatsapp_connected BOOLEAN NOT NULL DEFAULT FALSE,
+    whatsapp_connected_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE children ADD COLUMN IF NOT EXISTS whatsapp_connected_at TIMESTAMPTZ;
+UPDATE children SET whatsapp_connected_at = created_at WHERE whatsapp_connected = TRUE AND whatsapp_connected_at IS NULL;
 
 INSERT INTO children (
     id, family_id, child_user_id, child_name, child_age,
