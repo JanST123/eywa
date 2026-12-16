@@ -125,6 +125,12 @@ CREATE TABLE IF NOT EXISTS family_rooms (
     first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (family_id, room_id)
 );
+CREATE TABLE IF NOT EXISTS trusted_room_names (
+    family_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    display_name TEXT NOT NULL,
+    is_group_chat BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (family_id, display_name, is_group_chat)
+);
 ALTER TABLE family_rooms DROP CONSTRAINT IF EXISTS family_rooms_family_id_fkey;
 DO $$
 BEGIN
@@ -1020,16 +1026,39 @@ async def api_toggle_room_trust(request: Request) -> JSONResponse:
     if not child:
         raise HTTPException(status_code=404, detail="Kind nicht gefunden.")
 
-    await db_pool.execute(
+    room_row = await db_pool.fetchrow(
         """
         UPDATE family_rooms
         SET is_trusted = $1
         WHERE family_id = $2 AND room_id = $3
+        RETURNING display_name, is_group_chat
         """,
         is_trusted,
         child["id"],
         room_id,
     )
+    if room_row:
+        if is_trusted:
+            await db_pool.execute(
+                """
+                INSERT INTO trusted_room_names (family_id, display_name, is_group_chat)
+                VALUES ($1, $2, $3)
+                ON CONFLICT DO NOTHING
+                """,
+                child["id"],
+                room_row["display_name"],
+                room_row["is_group_chat"],
+            )
+        else:
+            await db_pool.execute(
+                """
+                DELETE FROM trusted_room_names
+                WHERE family_id = $1 AND display_name = $2 AND is_group_chat = $3
+                """,
+                child["id"],
+                room_row["display_name"],
+                room_row["is_group_chat"],
+            )
     return JSONResponse(content={"ok": True, "room_id": room_id, "is_trusted": is_trusted})
 
 
@@ -1104,6 +1133,17 @@ async def whatsapp_reconnect(request: Request) -> JSONResponse:
 
     await _logout_whatsapp_bridge(child["child_user_id"])
     if db_pool:
+        # Preserve trusted room names so they are automatically re-trusted after WhatsApp re-sync
+        await db_pool.execute(
+            """
+            INSERT INTO trusted_room_names (family_id, display_name, is_group_chat)
+            SELECT family_id, display_name, is_group_chat
+            FROM family_rooms
+            WHERE family_id = $1 AND is_trusted = TRUE
+            ON CONFLICT DO NOTHING
+            """,
+            child["id"],
+        )
         await db_pool.execute("DELETE FROM family_rooms WHERE family_id = $1", child["id"])
         await db_pool.execute(
             "UPDATE children SET whatsapp_connected = FALSE, whatsapp_connected_at = NULL WHERE id = $1",

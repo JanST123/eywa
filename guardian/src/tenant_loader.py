@@ -97,6 +97,13 @@ CREATE TABLE IF NOT EXISTS family_rooms (
     PRIMARY KEY (family_id, room_id)
 );
 
+CREATE TABLE IF NOT EXISTS trusted_room_names (
+    family_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    display_name TEXT NOT NULL,
+    is_group_chat BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (family_id, display_name, is_group_chat)
+);
+
 ALTER TABLE family_rooms DROP CONSTRAINT IF EXISTS family_rooms_family_id_fkey;
 DO $$
 BEGIN

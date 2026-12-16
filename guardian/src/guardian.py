@@ -723,12 +723,23 @@ class MatrixGuardianService:
         if not self.pg_pool:
             return
         try:
+            restored_trust = bool(
+                await self.pg_pool.fetchval(
+                    """
+                    SELECT TRUE FROM trusted_room_names
+                    WHERE family_id = $1 AND display_name = $2 AND is_group_chat = $3
+                    """,
+                    family_id,
+                    display_name,
+                    is_group_chat,
+                )
+            )
             await self.pg_pool.execute(
                 """
                 INSERT INTO family_rooms (
-                    family_id, room_id, display_name, bridge_network, is_group_chat
+                    family_id, room_id, display_name, bridge_network, is_group_chat, is_trusted
                 )
-                VALUES ($1, $2, $3, $4, $5)
+                VALUES ($1, $2, $3, $4, $5, $6)
                 ON CONFLICT (family_id, room_id) DO UPDATE
                 SET display_name = EXCLUDED.display_name,
                     bridge_network = EXCLUDED.bridge_network,
@@ -739,7 +750,10 @@ class MatrixGuardianService:
                 display_name,
                 bridge_network,
                 is_group_chat,
+                restored_trust,
             )
+            if restored_trust:
+                await self.state.set_room_trusted(family_id, room_id, True)
         except Exception as exc:  # noqa: BLE001
             logger.debug("Konnte Raum %s nicht nach PostgreSQL syncen: %s", room_id, exc)
 
