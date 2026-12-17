@@ -412,6 +412,7 @@ class FamilyObserver:
                     buf.mark_scanned(clear_context=False)
                     return None
 
+            unscanned_at_start = buf.unscanned_count
             transcript, count = buf.format_anonymized_transcript()
             if not transcript or count == 0:
                 return None
@@ -457,7 +458,7 @@ class FamilyObserver:
                 await self.state.set_room_alert_timestamp(self.family.family_id, room_id)
                 await self.send_safety_alert(info, result)
             else:
-                buf.mark_scanned(clear_context=False)
+                buf.mark_scanned(clear_context=False, scanned_unscanned=unscanned_at_start)
                 logger.info(
                     "[%s] Sicherheitsprüfung für '%s' unauffällig (is_safe=%s, severity=%s).",
                     self.family.family_id,

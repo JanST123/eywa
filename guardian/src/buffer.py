@@ -84,7 +84,7 @@ class RoomMessageBuffer:
         self._messages.append(msg)
         self._unscanned_count += 1
         if self._first_unscanned_at is None:
-            self._first_unscanned_at = now
+            self._first_unscanned_at = datetime.now(timezone.utc)
 
     def should_trigger_scan(
         self,
@@ -140,10 +140,22 @@ class RoomMessageBuffer:
 
         return "\n".join(lines), len(target_messages)
 
-    def mark_scanned(self, clear_context: bool = False) -> None:
-        """Resets the unscanned counter after an AI check finishes."""
-        self._unscanned_count = 0
-        self._first_unscanned_at = None
-        self._last_scanned_at = datetime.now(timezone.utc)
+    def mark_scanned(
+        self,
+        clear_context: bool = False,
+        scanned_unscanned: Optional[int] = None,
+    ) -> None:
+        """Updates the unscanned counter after an AI check finishes without dropping messages received mid-scan."""
+        now = datetime.now(timezone.utc)
+        self._last_scanned_at = now
         if clear_context:
             self._messages.clear()
+            self._unscanned_count = 0
+            self._first_unscanned_at = None
+            return
+        if scanned_unscanned is None:
+            self._unscanned_count = 0
+            self._first_unscanned_at = None
+        else:
+            self._unscanned_count = max(0, self._unscanned_count - scanned_unscanned)
+            self._first_unscanned_at = now if self._unscanned_count > 0 else None
