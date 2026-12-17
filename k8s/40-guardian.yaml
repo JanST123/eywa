@@ -90,6 +90,13 @@ spec:
                   key: PORTAL_SESSION_SECRET
             - name: GUARDIAN_INTERNAL_PORT
               value: "8081"
+            - name: WHATSAPP_BRIDGE_URL
+              value: "http://mautrix-whatsapp.eywa.svc.cluster.local:29318"
+            - name: WHATSAPP_PROVISIONING_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: WHATSAPP_PROVISIONING_SECRET
             - name: SMTP_HOST
               valueFrom:
                 secretKeyRef:

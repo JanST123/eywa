@@ -244,3 +244,57 @@ class EmailNotifier:
             cta_url=self.dashboard_url,
         )
         return await self.send_email(to_email, subject, text_body, html_body)
+
+    async def send_whatsapp_disconnected_email(
+        self,
+        to_email: str,
+        child_name: str,
+        child_id: str = "",
+    ) -> bool:
+        """Notifies parents when a child's WhatsApp bridge link was removed or expired."""
+        if not self.enabled or not to_email:
+            return False
+
+        now_str = datetime.now(timezone.utc).strftime("%d.%m.%Y %H:%M UTC")
+        cta_url = f"{self.dashboard_url}?child={child_id}" if child_id else self.dashboard_url
+        subject = f"⚠️ eywa! Hinweis: WhatsApp-Schutz für {child_name} wurde getrennt"
+        text_body = (
+            f"Hallo!\n\n"
+            f"Die WhatsApp-Verbindung für {child_name} wurde getrennt ({now_str}).\n"
+            f"Solange WhatsApp nicht wieder verknüpft ist, kann eywa! keine neuen Nachrichten oder Kontakte prüfen.\n\n"
+            f"Mögliche Ursachen:\n"
+            f"- Das verknüpfte Gerät „Eywa Safe Messenger“ wurde in WhatsApp entfernt / abgemeldet.\n"
+            f"- Bei Nutzung von Element X (Modus 2) war die WhatsApp-App länger als 14 Tage komplett offline.\n\n"
+            f"So stellst du den Schutz wieder her:\n"
+            f"Öffne das eywa!-Dashboard und scanne den WhatsApp QR-Code einfach erneut:\n"
+            f"{cta_url}\n"
+        )
+        body_html = f"""
+        <p style="margin-top:0;">
+          Die WhatsApp-Verbindung für <strong>{html.escape(child_name)}</strong> wurde getrennt
+          <span style="color:#526077;">({html.escape(now_str)})</span>.
+        </p>
+        <p>
+          Solange WhatsApp nicht wieder verknüpft ist, ist der <strong>KI-Jugendschutz pausiert</strong> —
+          neue Kontakte und Nachrichten werden aktuell nicht geprüft.
+        </p>
+        <div style="margin:14px 0;padding:12px;background:#fff0e0;border:1.5px solid #0e0e11;border-radius:10px;">
+          <strong>Mögliche Ursachen:</strong>
+          <ul style="margin:6px 0 0;padding-left:18px;">
+            <li>Das verknüpfte Gerät <em>„Eywa Safe Messenger“</em> wurde in WhatsApp auf dem Handy entfernt.</li>
+            <li>Im Modus 2 (Element X) war die originale WhatsApp-App länger als <strong>14 Tage</strong> komplett offline.</li>
+          </ul>
+        </div>
+        <p style="margin-bottom:0;">
+          Sprich kurz mit {html.escape(child_name)} und verknüpfe WhatsApp im Dashboard mit einem QR-Scan einfach wieder neu.
+        </p>
+        """
+        html_body = _wrap_html_email(
+            title=f"WhatsApp-Verbindung für {child_name} getrennt",
+            badge_text="VERBINDUNG GETRENNT",
+            badge_bg="#ff7a00",
+            body_html=body_html,
+            cta_label="📷 Jetzt im Dashboard neu verknüpfen",
+            cta_url=cta_url,
+        )
+        return await self.send_email(to_email, subject, text_body, html_body)

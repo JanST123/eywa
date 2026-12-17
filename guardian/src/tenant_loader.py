@@ -334,6 +334,138 @@ class MultiTenantGuardianRunner:
 
             await asyncio.sleep(10)
 
+    async def _monitor_whatsapp_connections_loop(self) -> None:
+        """
+        Periodically checks mautrix-whatsapp Provisioning API v3 for children marked
+        as whatsapp_connected=TRUE. If a child's WhatsApp linked device was removed
+        (or expired after 14 days offline), marks them disconnected and notifies parents
+        via email and Matrix. Requires 2 consecutive empty checks to avoid false positives.
+        """
+        assert self.pool is not None
+        assert self.service is not None
+
+        wa_bridge_url = os.environ.get(
+            "WHATSAPP_BRIDGE_URL",
+            "http://mautrix-whatsapp.eywa.svc.cluster.local:29318",
+        ).rstrip("/")
+        wa_secret = os.environ.get("WHATSAPP_PROVISIONING_SECRET", "").strip()
+        if not wa_secret:
+            logger.info("WHATSAPP_PROVISIONING_SECRET nicht gesetzt — WhatsApp-Trennungsüberwachung inaktiv.")
+            return
+
+        consecutive_missing: Dict[str, int] = {}
+        headers = {"Authorization": f"Bearer {wa_secret}"}
+
+        # Short initial delay so bridge & observers finish booting first
+        await asyncio.sleep(30)
+
+        while not self._stopping:
+            try:
+                rows = await self.pool.fetch(
+                    """
+                    SELECT
+                        c.id AS child_id,
+                        c.family_id AS family_id,
+                        c.child_user_id AS child_user_id,
+                        c.child_name AS child_name,
+                        f.email AS parent_email
+                    FROM children c
+                    JOIN families f ON c.family_id = f.id
+                    WHERE c.is_active = TRUE
+                      AND f.is_active = TRUE
+                      AND c.whatsapp_connected = TRUE
+                      AND (
+                          c.whatsapp_connected_at IS NULL
+                          OR c.whatsapp_connected_at < NOW() - INTERVAL '2 minutes'
+                      )
+                    """
+                )
+                active_checked_ids = {r["child_id"] for r in rows}
+                for cid in list(consecutive_missing.keys()):
+                    if cid not in active_checked_ids:
+                        consecutive_missing.pop(cid, None)
+
+                if rows:
+                    async with httpx.AsyncClient(timeout=10.0) as client:
+                        for r in rows:
+                            child_id = r["child_id"]
+                            child_user_id = r["child_user_id"]
+                            try:
+                                resp = await client.get(
+                                    f"{wa_bridge_url}/_matrix/provision/v3/logins",
+                                    params={"user_id": child_user_id},
+                                    headers=headers,
+                                )
+                            except Exception as exc:  # noqa: BLE001
+                                logger.debug("Bridge-Statusabfrage für %s fehlgeschlagen: %s", child_user_id, exc)
+                                continue
+
+                            if resp.status_code != 200:
+                                continue
+
+                            login_ids = resp.json().get("login_ids") or []
+                            if len(login_ids) > 0:
+                                consecutive_missing.pop(child_id, None)
+                                continue
+
+                            misses = consecutive_missing.get(child_id, 0) + 1
+                            consecutive_missing[child_id] = misses
+                            if misses < 2:
+                                logger.info(
+                                    "[%s] Keine aktive WhatsApp-Session erkannt (Prüfung 1/2) — warte Bestätigung ab.",
+                                    child_id,
+                                )
+                                continue
+
+                            # Confirmed disconnected (2 consecutive checks) -> update DB & notify parents once
+                            consecutive_missing.pop(child_id, None)
+                            logger.warning(
+                                "[%s] WhatsApp-Verbindung für %s (%s) wurde getrennt — benachrichtige Eltern.",
+                                child_id,
+                                r["child_name"],
+                                child_user_id,
+                            )
+                            await self.pool.execute(
+                                "UPDATE children SET whatsapp_connected = FALSE, whatsapp_connected_at = NULL WHERE id = $1",
+                                child_id,
+                            )
+                            if child_id == r["family_id"]:
+                                await self.pool.execute(
+                                    "UPDATE families SET whatsapp_connected = FALSE WHERE id = $1",
+                                    r["family_id"],
+                                )
+
+                            # Send Matrix alert to parent control room (if observer active)
+                            obs = self.service.observers.get(child_id)
+                            if obs:
+                                msg = (
+                                    f"⚠️ **WhatsApp-Verbindung für {r['child_name']} wurde getrennt**\n\n"
+                                    f"Solange WhatsApp nicht wieder verknüpft ist, kann eywa! keine neuen Nachrichten oder Kontakte prüfen.\n"
+                                    f"Mögliche Ursachen: Das verknüpfte Gerät *„Eywa Safe Messenger“* wurde in WhatsApp entfernt, "
+                                    f"oder WhatsApp war im Modus 2 länger als 14 Tage offline.\n\n"
+                                    f"👉 Bitte verbinde WhatsApp im Dashboard auf https://eywa.chat/dashboard?child={child_id} erneut per QR-Code."
+                                )
+                                try:
+                                    await self.service.send_parent_message(obs.family, msg)
+                                except Exception as exc:  # noqa: BLE001
+                                    logger.warning("Matrix-Hinweis bei WhatsApp-Trennung fehlgeschlagen: %s", exc)
+
+                            # Send email alert to parents
+                            parent_email = r["parent_email"] or ""
+                            if parent_email and self.service.emailer.enabled:
+                                sent = await self.service.emailer.send_whatsapp_disconnected_email(
+                                    to_email=parent_email,
+                                    child_name=r["child_name"],
+                                    child_id=child_id,
+                                )
+                                metrics.inc_email_sent("disconnect", bool(sent))
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:  # noqa: BLE001
+                logger.error("Fehler in WhatsApp-Trennungsüberwachung: %s", exc)
+
+            await asyncio.sleep(60)
+
     async def start(self) -> None:
         self.pool = await asyncpg.create_pool(self.db_url, min_size=1, max_size=5)
         async with self.pool.acquire() as conn:
@@ -388,6 +520,7 @@ class MultiTenantGuardianRunner:
         bot_task = asyncio.create_task(self.service._run_bot_loop(), name="guardian_bot_loop")
         timer_task = asyncio.create_task(self.service._periodic_timer_loop(), name="periodic_timer_loop")
         tenant_task = asyncio.create_task(self._sync_tenants_loop(), name="tenant_sync_loop")
+        wa_monitor_task = asyncio.create_task(self._monitor_whatsapp_connections_loop(), name="wa_disconnect_monitor")
 
         for fam_id, obs in self.service.observers.items():
             self.observer_tasks[fam_id] = asyncio.create_task(
@@ -396,7 +529,7 @@ class MultiTenantGuardianRunner:
             )
 
         try:
-            await asyncio.gather(bot_task, timer_task, tenant_task)
+            await asyncio.gather(bot_task, timer_task, tenant_task, wa_monitor_task)
         finally:
             await web_runner.cleanup()
 
