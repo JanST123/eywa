@@ -1,0 +1,801 @@
+WEBVTT
+
+1
+00:00:00.800 --> 00:00:03.500
+Hey there! I'm Jan, and I developed eywa!.
+
+2
+00:00:03.500 --> 00:00:09.500
+eywa! is the software designed to help you protect your child from risks while using WhatsApp.
+
+3
+00:00:09.500 --> 00:00:15.500
+eywa! is open source, which means anyone can inspect the source code, download the project for free,
+
+4
+00:00:15.500 --> 00:00:20.500
+and host it on their own server—assuming you have the necessary technical know-how.
+
+5
+00:00:20.500 --> 00:00:25.500
+However, I also run the platform eywa.chat, where this software is hosted, making it very easy for you
+
+6
+00:00:25.500 --> 00:00:29.500
+to protect your child without needing any technical knowledge.
+
+7
+00:00:29.500 --> 00:00:33.200
+In this video, I'll show you just how easy it is to set everything up.
+
+8
+00:00:33.200 --> 00:00:37.500
+All you need is your child's smartphone with WhatsApp currently running on it, and ideally a computer.
+
+9
+00:00:37.500 --> 00:00:43.000
+While setup is possible on a smartphone, doing it on a PC or laptop is a bit more convenient.
+
+10
+00:00:43.000 --> 00:00:48.500
+To get started with setup, open your browser and navigate to our website at eywa.chat.
+
+11
+00:00:48.500 --> 00:00:52.500
+Then, in the top right corner, click on the pink button labeled "Start for free".
+
+12
+00:00:52.500 --> 00:00:55.000
+First, you need to create an account.
+
+13
+00:00:55.000 --> 00:01:01.000
+Right now, you'll need a beta invite code since we're currently in the beta phase. That will change in the future.
+
+14
+00:01:01.000 --> 00:01:03.500
+Next, we'll need your email address.
+
+15
+00:01:03.500 --> 00:01:10.500
+This will simply be used if a potential danger arises in your child's WhatsApp or if our AI detects a risk.
+
+16
+00:01:10.500 --> 00:01:18.500
+You'll then receive an email notification at this address with details on what happened in which chat—completely anonymized, of course.
+
+17
+00:01:21.000 --> 00:01:28.000
+Then enter your child's first name here. This is just for you to tell them apart, as you can add more than one child,
+
+18
+00:01:28.000 --> 00:01:31.500
+and it also personalizes the notification emails a bit.
+
+19
+00:01:31.500 --> 00:01:34.500
+For our test child, we'll enter the name Anna.
+
+20
+00:01:34.500 --> 00:01:40.000
+And enter the child's age so our AI roughly knows what to look out for
+
+21
+00:01:40.000 --> 00:01:43.500
+and can better assess potential risks.
+
+22
+00:01:43.500 --> 00:01:46.500
+Let's set it to 12 years here.
+
+23
+00:01:46.500 --> 00:01:52.000
+You should read the privacy policy and confirm that you've done so.
+
+24
+00:01:52.000 --> 00:01:57.000
+Optionally, if you tick the lower checkbox—which we'd appreciate—we might occasionally
+
+25
+00:01:57.000 --> 00:02:04.500
+send you a survey to ask how well you're getting along with eywa!, what can be improved, and so on.
+
+26
+00:02:07.500 --> 00:02:10.500
+All right, that's already it for creating the account.
+
+27
+00:02:10.500 --> 00:02:15.500
+The next step is already connecting your child's WhatsApp.
+
+28
+00:02:15.500 --> 00:02:22.500
+To do this, we take the phone and open WhatsApp...
+
+29
+00:02:28.000 --> 00:02:33.500
+Under the "You" tab, tap on "Linked devices".
+
+30
+00:02:33.500 --> 00:02:40.000
+This will access your camera. If WhatsApp doesn't have camera permissions yet, you'll need to grant them briefly,
+
+31
+00:02:40.000 --> 00:02:49.000
+because we need to scan a QR-Code. We can display it on the website by simply clicking the button "Load WhatsApp QR-Code for Anna".
+
+32
+00:02:49.000 --> 00:02:53.000
+Now the QR-Code is loading. On the phone, tap "Link a device"
+
+33
+00:02:53.000 --> 00:02:59.500
+and scan the QR-Code.
+
+34
+00:02:59.964 --> 00:03:02.464
+...from you already.
+
+35
+00:03:02.464 --> 00:03:06.764
+This means you definitely need two devices here. Whether it's two smartphones
+
+36
+00:03:06.764 --> 00:03:10.464
+or a computer and the child's smartphone doesn't really matter.
+
+37
+00:03:10.464 --> 00:03:13.464
+As mentioned, it's a bit easier with a computer.
+
+38
+00:03:13.464 --> 00:03:17.964
+Now, if you say: "My child is old enough or mature enough,
+
+39
+00:03:17.964 --> 00:03:21.464
+they may continue to use the WhatsApp app itself,"
+
+40
+00:03:21.464 --> 00:03:25.464
+meaning they can access channels, view status updates of others, post their own status updates,
+
+41
+00:03:25.464 --> 00:03:27.964
+receive calls,
+
+42
+00:03:27.964 --> 00:03:31.464
+make video calls, and so on,
+
+43
+00:03:31.464 --> 00:03:33.964
+then you're actually already done with the setup.
+
+44
+00:03:33.964 --> 00:03:38.464
+Because now that you've scanned the WhatsApp code from the eywa! site with your child's smartphone,
+
+45
+00:03:38.464 --> 00:03:40.964
+the two are now connected.
+
+46
+00:03:40.964 --> 00:03:44.464
+What happens now: Um...
+
+47
+00:03:44.464 --> 00:03:48.464
+eywa! now has access to your child's WhatsApp communications.
+
+48
+00:03:48.464 --> 00:03:52.964
+This means: every time your child starts a new chat,
+
+49
+00:03:52.964 --> 00:03:56.964
+is invited to a new group, or creates a new group themselves,
+
+50
+00:03:56.964 --> 00:04:00.764
+you'll definitely receive a notification email that this happened,
+
+51
+00:04:00.764 --> 00:04:04.464
+so that you're aware: "Okay, my child is now in a new group,
+
+52
+00:04:04.464 --> 00:04:09.464
+maybe I should ask what it's about if the name doesn't make it immediately clear, or:
+
+53
+00:04:09.464 --> 00:04:13.464
+My child is now chatting with a new contact. Who might that be?"
+
+54
+00:04:13.464 --> 00:04:17.964
+What also happens: with every activity in direct chats or groups,
+
+55
+00:04:17.964 --> 00:04:20.964
+eywa! receives a message too and
+
+56
+00:04:20.964 --> 00:04:23.964
+then evaluates it anonymously.
+
+57
+00:04:23.964 --> 00:04:28.964
+This means, to put everything into the context of the entire chat,
+
+58
+00:04:28.964 --> 00:04:33.964
+this new message and the last, I think, eight
+
+59
+00:04:33.964 --> 00:04:36.964
+messages in that chat are sent anonymously to the AI,
+
+60
+00:04:36.964 --> 00:04:40.464
+and the AI recognizes the context
+
+61
+00:04:40.464 --> 00:04:44.464
+and simply tries to detect specific dangers.
+
+62
+00:04:44.464 --> 00:04:49.464
+For example: cybergrooming, someone arranges a meeting point with your child,
+
+63
+00:04:49.464 --> 00:04:51.964
+bullying,
+
+64
+00:04:51.964 --> 00:04:56.464
+they are... or your child is pressured into sending pictures...
+
+65
+00:04:56.464 --> 00:05:00.464
+All these things the AI can detect very well from an anonymized chat,
+
+66
+00:05:00.464 --> 00:05:02.964
+and you'll immediately receive an email.
+
+67
+00:05:02.964 --> 00:05:05.964
+False alarms can happen,
+
+68
+00:05:05.964 --> 00:05:09.964
+but I think a false alarm is better than no alarm at all.
+
+69
+00:05:09.964 --> 00:05:14.464
+And in the end, you have to assess it yourself anyway.
+
+70
+00:05:14.464 --> 00:05:17.464
+So, if you now choose option 1:
+
+71
+00:05:17.464 --> 00:05:20.464
+"My child continues to use WhatsApp,"
+
+72
+00:05:20.464 --> 00:05:23.964
+then it is completely transparent for your child.
+
+73
+00:05:23.964 --> 00:05:27.964
+They can keep using WhatsApp normally, won't really notice anything from eywa!,
+
+74
+00:05:27.964 --> 00:05:31.964
+except, of course, under linked devices
+
+75
+00:05:31.964 --> 00:05:35.964
+they will see the connected eywa! account.
+
+76
+00:05:35.964 --> 00:05:40.464
+They could also delete it, but then you will be notified.
+
+77
+00:05:40.464 --> 00:05:43.964
+You should also definitely discuss this with your child
+
+78
+00:05:43.964 --> 00:05:47.464
+and communicate transparently to them
+
+79
+00:05:47.464 --> 00:05:50.964
+that this – I wouldn't call it surveillance software –
+
+80
+00:05:50.964 --> 00:05:53.964
+that this protective software simply monitors along,
+
+81
+00:05:53.964 --> 00:05:58.464
+and also explain that it doesn't violate your child's privacy.
+
+82
+00:05:58.464 --> 00:05:59.964
+Just make...
+
+83
+00:05:59.964 --> 00:06:03.914
+along the lines of: "Hey, WhatsApp is actually only for 16+, but I'll allow it anyway
+
+84
+00:06:03.914 --> 00:06:07.714
+so you can stay in touch with your friends and classmates,
+
+85
+00:06:07.714 --> 00:06:14.914
+but to do that, we'll link this safety software eywa! to your WhatsApp account."
+
+86
+00:06:15.314 --> 00:06:20.114
+And you can also show your child everything I'm about to show you,
+
+87
+00:06:20.114 --> 00:06:24.414
+because we make sure that the child's privacy is not violated.
+
+88
+00:06:24.864 --> 00:06:30.764
+So, now that this is set up – we'll stick to Option 1 for now: the child continues using WhatsApp –
+
+89
+00:06:30.964 --> 00:06:35.714
+you now have your family dashboard here.
+
+90
+00:06:37.014 --> 00:06:41.164
+You can also add more children; the setup works exactly the same as with the first child.
+
+91
+00:06:41.164 --> 00:06:47.814
+After some time – you might need to refresh the page after a few seconds or refresh multiple times –
+
+92
+00:06:48.164 --> 00:06:54.564
+after a while, eywa! loads the chats from your child's WhatsApp in here, and they'll be displayed.
+
+93
+00:06:54.564 --> 00:07:00.564
+That means you see here who your child is currently chatting with, which groups they are in, and so on.
+
+94
+00:07:02.114 --> 00:07:06.864
+Here you can generate a summary for WhatsApp groups.
+
+95
+00:07:06.864 --> 00:07:12.664
+This is also completely anonymized. That means you won't see who wrote what.
+
+96
+00:07:13.114 --> 00:07:17.364
+I'll just demonstrate it here. We have two groups here. Of course, these are all
+
+97
+00:07:17.364 --> 00:07:21.364
+test accounts involved here, not real groups, just for this video.
+
+98
+00:07:21.764 --> 00:07:28.714
+Let's take the homework group, for example. Now we'll let the AI show us the anonymized summary.
+
+99
+00:07:29.564 --> 00:07:34.864
+It looks like this: It analyzes the latest messages from this group and roughly assesses
+
+100
+00:07:35.164 --> 00:07:42.464
+what it's about. The topics discussed here are, in this case, homework for German and Math.
+
+101
+00:07:42.814 --> 00:07:50.414
+It also assesses the chat mood, which in this case is friendly and helpful, but with slight reluctance regarding school effort. Okay.
+
+102
+00:07:51.214 --> 00:07:55.314
+And it provides a brief text summary of what happened here.
+
+103
+00:07:56.214 --> 00:08:05.764
+Now, we have another WhatsApp group called: "Class Chat Gossip". Class chats are always a bit dangerous,
+
+104
+00:08:06.264 --> 00:08:09.564
+and here too, let's look at the summary.
+
+105
+00:08:11.414 --> 00:08:16.814
+Alright, it's already summarized: "Common target for teasing" already sounds bad. "Planned action against a classmate",
+
+106
+00:08:16.814 --> 00:08:22.914
+not good. "Mood: confrontational and derogatory", not good. Again, here's a rough summary of what it was recently about,
+
+107
+00:08:23.214 --> 00:08:29.364
+and in this case, it also has a safety warning: There are specific signs of planned bullying.
+
+108
+00:08:29.964 --> 00:08:38.214
+Talk to your child about what's going on and that such behavior is unacceptable.
+
+109
+00:08:39.114 --> 00:08:46.364
+You would receive this exact safety warning and these chat summaries immediately via email
+
+110
+00:08:46.364 --> 00:08:52.414
+if something like this started brewing while your child's WhatsApp is monitored.
+
+111
+00:08:52.964 --> 00:08:59.964
+By the way, this summary feature only works for group chats. That means you don't have this button for direct chats,
+
+112
+00:08:59.964 --> 00:09:03.864
+That's simply because eywa! wants to protect your child's privacy.
+
+113
+00:09:04.464 --> 00:09:09.264
+I don't think that we as parents should look into our children's chats, because...
+
+114
+00:09:09.264 --> 00:09:13.264
+...things might be discussed there that we shouldn't necessarily see.
+
+115
+00:09:13.464 --> 00:09:17.264
+And in a direct chat, it would just be pointless to anonymize anything,...
+
+116
+00:09:17.264 --> 00:09:20.464
+...as you as parents would immediately know who wrote what.
+
+117
+00:09:20.564 --> 00:09:22.964
+That's why you simply don't have that option here.
+
+118
+00:09:23.064 --> 00:09:27.164
+Nevertheless, these chats are naturally monitored. That means even with a direct chat,...
+
+119
+00:09:27.164 --> 00:09:32.364
+...if something arises, like your child suddenly starting to bully or being bullied,...
+
+120
+00:09:32.364 --> 00:09:37.264
+...or suspicious meetups and picture exchanges take place,...
+
+121
+00:09:37.264 --> 00:09:41.464
+...then you will of course be notified immediately in direct chats as well.
+
+122
+00:09:42.464 --> 00:09:48.964
+So, what you can also do here: you can mark certain chats as trustworthy.
+
+123
+00:09:49.264 --> 00:09:55.664
+By default, all chats are protected. That means if they are set to protected, they will be scanned by AI.
+
+124
+00:09:55.964 --> 00:10:00.564
+Now, if you or your child has a contact where you know,...
+
+125
+00:10:00.564 --> 00:10:05.964
+...we can skip the scanning here, this is mom, dad, grandma, grandpa,...
+
+126
+00:10:05.964 --> 00:10:11.364
+...longtime friends, then you toggle the switch here to trustworthy.
+
+127
+00:10:11.764 --> 00:10:15.764
+The advantage for you is that you get fewer false alarms.
+
+128
+00:10:15.864 --> 00:10:20.264
+If, for example, mom sends the child her location after school,...
+
+129
+00:10:20.364 --> 00:10:23.664
+..."I'm waiting for you on such-and-such street",...
+
+130
+00:10:23.664 --> 00:10:27.364
+...then eywa! might identify that as cyber grooming,...
+
+131
+00:10:27.364 --> 00:10:31.664
+...because a meeting location with your child is being arranged.
+
+132
+00:10:32.364 --> 00:10:36.664
+And that could potentially be dangerous, but not if mom is doing it.
+
+133
+00:10:36.964 --> 00:10:40.964
+Therefore, during initial setup you should take care of this,...
+
+134
+00:10:40.964 --> 00:10:46.364
+...switching chats where you know everything is fine over to green.
+
+135
+00:10:47.264 --> 00:10:54.564
+This also ensures maximum data privacy, because nothing at all of what happens in that chat is sent to the AI.
+
+136
+00:10:59.964 --> 00:11:06.964
+Now there is another option: if you say your child shouldn't have access to WhatsApp channels,...
+
+137
+00:11:06.964 --> 00:11:13.764
+...shouldn't see status updates from anyone, and certainly shouldn't be allowed to create status updates,...
+
+138
+00:11:13.764 --> 00:11:18.464
+...then we still have the option to do without the WhatsApp app entirely.
+
+139
+00:11:18.764 --> 00:11:23.964
+However, doing without it entirely doesn't mean you can delete it, because you might still need it.
+
+140
+00:11:24.064 --> 00:11:29.564
+For one thing, you might have to open it after a few weeks so that...
+
+141
+00:11:29.564 --> 00:11:34.864
+...WhatsApp doesn't deactivate the account or eywa! isn't deactivated,...
+
+142
+00:11:34.964 --> 00:11:39.164
+...and in case your child needs to make a phone call to someone after all,...
+
+143
+00:11:39.164 --> 00:11:44.164
+...have a video chat with grandma or whatever,...
+
+144
+00:11:44.964 --> 00:11:51.264
+...then that only works through the WhatsApp app, and you would have to unblock it for your child again.
+
+145
+00:11:51.564 --> 00:11:57.864
+Ways to prevent regular use of the WhatsApp app would be...
+
+146
+00:11:57.964 --> 00:11:59.964
+...on Apple...
+
+147
+00:11:59.964 --> 00:12:05.464
+devices to simply set screen time for WhatsApp to 0 minutes, so your child can no longer use it.
+
+148
+00:12:05.464 --> 00:12:08.464
+The same can certainly be done on Android with Google Family Link.
+
+149
+00:12:08.464 --> 00:12:15.464
+And another option would be, if you have an old phone lying around somewhere—a smartphone where WhatsApp is already running—
+
+150
+00:12:15.464 --> 00:12:23.964
+you could simply put your child's SIM card into that old phone, set up WhatsApp there,
+
+151
+00:12:23.964 --> 00:12:32.464
+and then put the SIM card back into your child's smartphone, leaving the old phone with WhatsApp running on Wi-Fi.
+
+152
+00:12:32.464 --> 00:12:36.964
+And then, of course, you can uninstall WhatsApp from your child's smartphone.
+
+153
+00:12:36.964 --> 00:12:43.464
+Now, let me show you what the alternative looks like.
+
+154
+00:12:43.464 --> 00:12:47.964
+To do this, take your child's smartphone again
+
+155
+00:12:47.964 --> 00:12:56.464
+and search for the app Element X.
+
+156
+00:12:56.464 --> 00:13:02.964
+There it is. There's also Element Classic, which you can use as well; it's simply the predecessor to Element X.
+
+157
+00:13:02.964 --> 00:13:07.764
+All of these apps shown here are, by the way, so-called Matrix clients.
+
+158
+00:13:07.764 --> 00:13:13.464
+That means you could also use FluffyChat. They all look slightly different. I simply recommend Element X,
+
+159
+00:13:13.464 --> 00:13:16.964
+because it looks the closest to WhatsApp.
+
+160
+00:13:16.964 --> 00:13:20.964
+Element X does, however, require a relatively recent iOS on Apple devices.
+
+161
+00:13:20.964 --> 00:13:27.464
+If your child has an older Apple phone and you cannot install Element X, you can do the same with Element Classic.
+
+162
+00:13:27.464 --> 00:13:32.464
+It looks similar, a bit more old-fashioned, but you'll manage fine.
+
+163
+00:13:32.464 --> 00:13:38.464
+So once you've downloaded Element X—in my case, I've already done so—open it up.
+
+164
+00:13:38.464 --> 00:13:44.464
+And then we unfortunately need to click on "Sign in manually", as we currently don't support QR code login.
+
+165
+00:13:44.464 --> 00:13:53.464
+In your parent dashboard on eywa.chat, you have these Element X login credentials on the right side,
+
+166
+00:13:53.464 --> 00:13:57.464
+specifically for your child's account.
+
+167
+00:13:57.464 --> 00:14:04.464
+Here we have the server, username, and password. Let's enter that on the smartphone. So we tap "Sign in manually".
+
+168
+00:14:04.464 --> 00:14:11.464
+Under account provider, enter the server. On your screen it probably says matrix.org or something similar.
+
+169
+00:14:11.464 --> 00:14:21.464
+Mine already says eywa.chat because I've used it before. So make sure it says eywa.chat here and tap "Continue".
+
+170
+00:14:21.464 --> 00:14:26.464
+Now enter the username displayed here in the dashboard.
+
+171
+00:14:26.464 --> 00:14:34.964
+Kind Anna, followed by a random number, since there might be multiple children named Anna.
+
+172
+00:14:34.964 --> 00:14:40.464
+And now you are connected.
+
+173
+00:14:40.464 --> 00:14:47.964
+Tap "OK", and now your child would already see the chats in this app that they always saw in their regular WhatsApp app.
+
+174
+00:14:47.964 --> 00:14:54.964
+Now there's just one small detail, which has to do with data privacy, something we take as seriously as possible at eywa!.
+
+175
+00:14:54.964 --> 00:14:59.964
+Because eywa! doesn't recognize this Element X app yet.
+
+176
+00:14:59.964 --> 00:15:07.864
+and Element X only briefly decrypted the messages from WhatsApp to analyze them, and immediately re-encrypted them.
+
+177
+00:15:07.864 --> 00:15:15.464
+And therefore, our Element X app is currently not yet allowed to access all these messages here.
+
+178
+00:15:15.464 --> 00:15:25.464
+You can fix this now by clicking the "Disconnect WhatsApp and reconnect for Element X" button in your parent dashboard.
+
+179
+00:15:25.464 --> 00:15:33.164
+Next comes a brief confirmation, as your child's device will unfortunately be logged out of WhatsApp again for a moment.
+
+180
+00:15:33.164 --> 00:15:39.464
+Okay, a QR code is displayed again. You'll need to briefly rescan it, just like we did before.
+
+181
+00:15:39.464 --> 00:15:44.164
+We go to "You", then to "Linked devices".
+
+182
+00:15:44.164 --> 00:15:50.764
+The old one is still here, but it will be replaced shortly. We tap "Link a device" again
+
+183
+00:15:50.764 --> 00:15:56.764
+and scan the QR code once more, simply repeating the login process.
+
+184
+00:15:56.764 --> 00:16:04.164
+All right. And back in the Element X app...
+
+185
+00:16:04.164 --> 00:16:08.464
+...the chats are empty for now. Don't worry!
+
+186
+00:16:08.464 --> 00:16:15.764
+eywa! is currently re-encrypting all chats in the background, and in a moment they'll be back and readable.
+
+187
+00:16:15.764 --> 00:16:23.964
+By the way, if you decide right away on Mode 2—meaning Element X instead of WhatsApp—and are watching this video before starting setup,
+
+188
+00:16:23.964 --> 00:16:31.164
+then simply do Step 2 before Step 1: Set up Element X first using the credentials shown here,
+
+189
+00:16:31.164 --> 00:16:35.764
+and then scan the WhatsApp QR code for the first time. That saves you from having to rescan.
+
+190
+00:16:35.764 --> 00:16:43.164
+So, now we're back in Element X. The chats are back and can easily be read here.
+
+191
+00:16:43.164 --> 00:16:52.164
+Here's a glimpse into our test homework group that was started on WhatsApp. It's now readily available here in Element X.
+
+192
+00:16:52.164 --> 00:16:58.164
+And as you can see, the Element X interface is super tidy. There are no channels,
+
+193
+00:16:58.164 --> 00:17:03.164
+no status updates, no calls,
+
+194
+00:17:03.164 --> 00:17:09.464
+no AI, no news feeds, or anything else. Just chats.
+
+195
+00:17:09.464 --> 00:17:17.964
+The "Spaces" button won't be of use to you. That's simply because the underlying protocol that Element X uses –
+
+196
+00:17:17.964 --> 00:17:22.964
+Element X is just a Matrix client, the underlying chat protocol is called Matrix –
+
+197
+00:17:22.964 --> 00:17:29.764
+and that supports Spaces. But we can't use those with WhatsApp; WhatsApp is treated as a single space, which is why this is empty.
+
+198
+00:17:29.764 --> 00:17:37.764
+Yes. And this way, your child can participate in any WhatsApp groups, conversations, and so on,
+
+199
+00:17:37.764 --> 00:17:47.464
+without having access to all those extra features WhatsApp introduced that leave us with even less control over what content our child sees.
+
+200
+00:17:47.464 --> 00:17:56.065
+Thanks for watching and best of success!

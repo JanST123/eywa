@@ -12,9 +12,112 @@
   </p>
   <div style="display:flex; gap:0.9rem; justify-content:center; flex-wrap:wrap;">
     <a href="/register" class="btn btn-primary" style="font-size:1.05rem; padding:0.85rem 1.5rem;">🚀 Kostenlos starten (Beta)</a>
-    <a href="#modi" class="btn btn-secondary" style="font-size:1.05rem; padding:0.85rem 1.5rem;">🛡️ Die 2 Schutz-Modi</a>
+    <a href="#video" class="btn btn-secondary" style="font-size:1.05rem; padding:0.85rem 1.5rem;">🎬 Einrichtungsvideo</a>
+    <a href="#modi" class="btn btn-outline" style="font-size:1.05rem; padding:0.85rem 1.5rem;">🛡️ Die 2 Schutz-Modi</a>
   </div>
 </section>
+
+<section id="video" class="card" style="margin-bottom: 2.8rem;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+    <div>
+      <div class="tag" style="background: var(--pink);">🎬 SCHRITT-FÜR-SCHRITT-VIDEO · 18 MIN.</div>
+      <h2 style="margin:0.45rem 0 0;">So einfach richtest du eywa! ein</h2>
+    </div>
+    <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+      <span class="muted" style="font-size:0.88rem; font-weight:700;">💬 Untertitel:</span>
+      <button type="button" class="btn btn-outline sub-btn" data-lang="off" onclick="setVideoSubtitle('off')" style="padding:0.32rem 0.7rem; font-size:0.84rem;">Aus</button>
+      <button type="button" class="btn btn-outline sub-btn" data-lang="de" onclick="setVideoSubtitle('de')" style="padding:0.32rem 0.7rem; font-size:0.84rem;">🇩🇪 Deutsch</button>
+      <button type="button" class="btn btn-outline sub-btn" data-lang="en" onclick="setVideoSubtitle('en')" style="padding:0.32rem 0.7rem; font-size:0.84rem;">🇬🇧 English</button>
+    </div>
+  </div>
+
+  <video id="eywa-video" controls preload="metadata" playsinline poster="/media/eywa-poster.jpg"
+         style="width:100%; aspect-ratio:16/9; border-radius:12px; border:3px solid var(--ink); background:#0e0e11; display:block;">
+    <source src="/media/eywa-guide.mp4" type="video/mp4">
+    <track kind="subtitles" srclang="de" label="Deutsch" src="/media/de.vtt">
+    <track kind="subtitles" srclang="en" label="English" src="/media/en.vtt">
+    <track kind="chapters" srclang="de" label="Kapitel" src="/media/chapters-de.vtt" default>
+    Dein Browser unterstützt leider kein HTML5-Video.
+  </video>
+
+  <div style="margin-top:1.15rem;">
+    <div style="font-weight:700; font-size:0.92rem; margin-bottom:0.55rem;">📑 Direkt zu einem Kapitel springen:</div>
+    <div id="video-chapters" class="grid grid-2" style="gap:0.5rem;">
+      <button type="button" class="btn btn-outline chapter-btn" data-start="0" onclick="jumpToChapter(0)" style="justify-content:flex-start; text-align:left; font-size:0.88rem; padding:0.48rem 0.8rem;">
+        <code style="margin-right:0.45rem;">00:00</code> Einführung &amp; Account erstellen
+      </button>
+      <button type="button" class="btn btn-outline chapter-btn" data-start="130" onclick="jumpToChapter(130)" style="justify-content:flex-start; text-align:left; font-size:0.88rem; padding:0.48rem 0.8rem;">
+        <code style="margin-right:0.45rem;">02:10</code> WhatsApp per QR-Code verbinden
+      </button>
+      <button type="button" class="btn btn-outline chapter-btn" data-start="220" onclick="jumpToChapter(220)" style="justify-content:flex-start; text-align:left; font-size:0.88rem; padding:0.48rem 0.8rem;">
+        <code style="margin-right:0.45rem;">03:40</code> Funktionsweise, KI-Schutz &amp; Privatsphäre
+      </button>
+      <button type="button" class="btn btn-outline chapter-btn" data-start="390" onclick="jumpToChapter(390)" style="justify-content:flex-start; text-align:left; font-size:0.88rem; padding:0.48rem 0.8rem;">
+        <code style="margin-right:0.45rem;">06:30</code> Eltern-Dashboard &amp; Gruppenanalysen
+      </button>
+      <button type="button" class="btn btn-outline chapter-btn" data-start="582" onclick="jumpToChapter(582)" style="justify-content:flex-start; text-align:left; font-size:0.88rem; padding:0.48rem 0.8rem;">
+        <code style="margin-right:0.45rem;">09:42</code> Vertrauenswürdige Kontakte festlegen
+      </button>
+      <button type="button" class="btn btn-outline chapter-btn" data-start="659" onclick="jumpToChapter(659)" style="justify-content:flex-start; text-align:left; font-size:0.88rem; padding:0.48rem 0.8rem;">
+        <code style="margin-right:0.45rem;">10:59</code> WhatsApp-Alternative: Element X
+      </button>
+      <button type="button" class="btn btn-outline chapter-btn" data-start="763" onclick="jumpToChapter(763)" style="justify-content:flex-start; text-align:left; font-size:0.88rem; padding:0.48rem 0.8rem;">
+        <code style="margin-right:0.45rem;">12:43</code> Element X einrichten &amp; neu koppeln
+      </button>
+      <button type="button" class="btn btn-outline chapter-btn" data-start="995" onclick="jumpToChapter(995)" style="justify-content:flex-start; text-align:left; font-size:0.88rem; padding:0.48rem 0.8rem;">
+        <code style="margin-right:0.45rem;">16:35</code> Vorteile von Element X &amp; Fazit
+      </button>
+    </div>
+  </div>
+</section>
+
+<script>
+function setVideoSubtitle(lang) {
+  const video = document.getElementById("eywa-video");
+  if (!video) return;
+  for (let i = 0; i < video.textTracks.length; i++) {
+    const t = video.textTracks[i];
+    if (t.kind === "subtitles") {
+      t.mode = (t.language === lang) ? "showing" : "disabled";
+    }
+  }
+  document.querySelectorAll(".sub-btn").forEach(btn => {
+    const active = btn.dataset.lang === lang;
+    btn.classList.toggle("btn-primary", active);
+    btn.classList.toggle("btn-outline", !active);
+  });
+}
+
+function jumpToChapter(seconds) {
+  const video = document.getElementById("eywa-video");
+  if (!video) return;
+  video.currentTime = seconds;
+  video.play().catch(() => {});
+  updateActiveChapter(seconds);
+}
+
+function updateActiveChapter(currentTime) {
+  const btns = Array.from(document.querySelectorAll(".chapter-btn"));
+  let activeBtn = btns[0];
+  for (const b of btns) {
+    if (currentTime >= Number(b.dataset.start)) activeBtn = b;
+  }
+  btns.forEach(b => {
+    const isActive = b === activeBtn;
+    b.classList.toggle("btn-secondary", isActive);
+    b.classList.toggle("btn-outline", !isActive);
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const video = document.getElementById("eywa-video");
+  if (video) {
+    video.addEventListener("timeupdate", () => updateActiveChapter(video.currentTime));
+  }
+  setVideoSubtitle("off");
+  updateActiveChapter(0);
+});
+</script>
 
 <section id="modi" style="margin-bottom: 2.8rem;">
   <h2 style="text-align:center; margin-bottom: 1.25rem;">Zwei Wege — du wählst, was zu eurem Alter passt</h2>

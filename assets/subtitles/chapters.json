@@ -1,0 +1,50 @@
+[
+  {
+    "start": 0.0,
+    "start_str": "00:00:00",
+    "title_de": "Einführung & Account erstellen",
+    "title_en": "Introduction & Account Creation"
+  },
+  {
+    "start": 130.0,
+    "start_str": "00:02:10",
+    "title_de": "WhatsApp per QR-Code verbinden",
+    "title_en": "Connecting WhatsApp via QR Code"
+  },
+  {
+    "start": 220.0,
+    "start_str": "00:03:40",
+    "title_de": "Funktionsweise, KI-Schutz & Privatsphäre",
+    "title_en": "How It Works, AI Protection & Privacy"
+  },
+  {
+    "start": 390.0,
+    "start_str": "00:06:30",
+    "title_de": "Eltern-Dashboard & Gruppenanalysen",
+    "title_en": "Parent Dashboard & Group Summaries"
+  },
+  {
+    "start": 582.0,
+    "start_str": "00:09:42",
+    "title_de": "Vertrauenswürdige Kontakte festlegen",
+    "title_en": "Setting Up Trusted Contacts"
+  },
+  {
+    "start": 659.0,
+    "start_str": "00:10:59",
+    "title_de": "WhatsApp-Alternative: Element X",
+    "title_en": "WhatsApp Alternative: Element X"
+  },
+  {
+    "start": 763.0,
+    "start_str": "00:12:43",
+    "title_de": "Element X einrichten & neu koppeln",
+    "title_en": "Setting Up & Re-Linking Element X"
+  },
+  {
+    "start": 995.0,
+    "start_str": "00:16:35",
+    "title_de": "Vorteile von Element X & Fazit",
+    "title_en": "Element X Features & Summary"
+  }
+]
