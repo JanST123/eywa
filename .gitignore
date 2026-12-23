@@ -20,3 +20,4 @@ node_modules/
 # Large local video assets (served from eywa-media PVC, not stored in Git)
 assets/*.mp4
 assets/audio_chunks/
+assets/raw_screencasts/
