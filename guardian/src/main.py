@@ -35,7 +35,6 @@ def init_sentry() -> None:
             dsn=dsn,
             environment=os.environ.get("SENTRY_ENVIRONMENT", "production"),
             release="eywa-guardian",
-            send_default_pii=False,
             traces_sample_rate=0.0,
             integrations=[
                 LoggingIntegration(level=logging.INFO, event_level=logging.ERROR),

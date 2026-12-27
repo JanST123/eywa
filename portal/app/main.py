@@ -45,7 +45,6 @@ if SENTRY_DSN:
             dsn=SENTRY_DSN,
             environment=os.environ.get("SENTRY_ENVIRONMENT", "production"),
             release="eywa-portal",
-            send_default_pii=False,
             traces_sample_rate=0.0,
             integrations=[
                 FastApiIntegration(),
