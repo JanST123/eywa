@@ -150,6 +150,10 @@
       <p>WhatsApp automatically unlinks companion devices if the real WhatsApp app stays completely offline for more than <strong>14 days</strong>. Lock WhatsApp on the child's phone via Screen Time / App Lock (or keep it logged in on a spare phone on Wi-Fi) so the connection stays rock-solid. In Mode 1 (keeping WhatsApp), this doesn't apply.</p>
     </details>
     <details class="faq-item">
+      <summary>Why does Element X show a small red question mark next to incoming WhatsApp messages?</summary>
+      <p><strong>That is completely normal and harmless.</strong> To keep all chats <strong>end-to-bridge encrypted (Megolm)</strong> in our database, our WhatsApp bridge encrypts incoming messages on behalf of your WhatsApp contacts using its central bridge device. Because Element X strictly checks whether the encrypting device belongs directly to the contact's Matrix ID, it displays the notice <em>“The sender of the event does not match the owner of the device that sent it”</em>. It is purely cosmetic and does not affect security or messaging.</p>
+    </details>
+    <details class="faq-item">
       <summary>Is eywa! really free?</summary>
       <p><strong>Yes — during the beta phase, eywa! is completely free.</strong> As a thank-you: anyone who joins during the beta <strong>will never have to pay, forever</strong>. After the beta ends, we may introduce a small, fair monthly fee for new users to cover server &amp; AI costs — <strong>never more than €3/month</strong>. Self-hosting is always free under the MIT license.</p>
     </details>
@@ -320,6 +324,10 @@
     <details class="faq-item">
       <summary>Was muss ich beachten, wenn mein Kind im Voll-Schutz-Modus nur Element X nutzt?</summary>
       <p>WhatsApp trennt verknüpfte Geräte automatisch, wenn die echte WhatsApp-App länger als <strong>14 Tage</strong> komplett offline war. Sperre WhatsApp auf dem Kinder-Handy am besten per Bildschirmzeit/App-Sperre (oder lass es auf einem alten Zweithandy im WLAN eingeloggt), damit die Verbindung dauerhaft stabil bleibt. Im Modus 1 (WhatsApp weiter nutzen) entfällt dieses Thema komplett.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Warum zeigt Element X ein kleines rotes Fragezeichen neben empfangenen WhatsApp-Nachrichten?</summary>
+      <p><strong>Das ist völlig normal und harmlos.</strong> Damit alle Chats auch in unserer Datenbank <strong>Ende-zu-Ende-verschlüsselt (Megolm)</strong> gespeichert werden, verschlüsselt unsere WhatsApp-Bridge eingehende Nachrichten im Auftrag der jeweiligen WhatsApp-Kontakte über ihr zentrales Bridge-Gerät. Da Element X streng prüft, ob das verschlüsselnde Gerät exakt demselben Benutzer wie dem Absender gehört, erscheint der Hinweis <em>„Der Absender des Ereignisses stimmt nicht mit dem Besitzer des Gerätes überein“</em>. Das ist rein kosmetisch und beeinträchtigt weder Sicherheit noch Nutzung.</p>
     </details>
     <details class="faq-item">
       <summary>Ist eywa! wirklich kostenlos?</summary>
