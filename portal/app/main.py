@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
@@ -854,8 +855,9 @@ async def resolve_child_for_family(family_id: str, child_id: Optional[str] = Non
     return children[0]
 
 
-async def _logout_whatsapp_bridge(child_user_id: str) -> None:
-    """Best-effort logout from mautrix-whatsapp Provisioning API for a single child account."""
+async def _logout_whatsapp_bridge(child_user_id: str) -> bool:
+    """Best-effort logout from mautrix-whatsapp Provisioning API. Returns True if any login was logged out."""
+    had_logins = False
     try:
         headers = {"Authorization": f"Bearer {WHATSAPP_PROVISIONING_SECRET}"}
         async with httpx.AsyncClient(timeout=15.0) as client:
@@ -866,6 +868,7 @@ async def _logout_whatsapp_bridge(child_user_id: str) -> None:
             )
             if logins_resp.status_code == 200:
                 for login_id in logins_resp.json().get("login_ids", []):
+                    had_logins = True
                     await client.post(
                         f"{WHATSAPP_BRIDGE_URL}/_matrix/provision/v3/logout/{login_id}",
                         params={"user_id": child_user_id},
@@ -873,6 +876,7 @@ async def _logout_whatsapp_bridge(child_user_id: str) -> None:
                     )
     except Exception as exc:  # noqa: BLE001
         logger.warning("Bridge-Logout für %s übersprungen: %s", child_user_id, exc)
+    return had_logins
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
@@ -1055,13 +1059,6 @@ async def add_child_route(
 
     resp = RedirectResponse(url=f"/dashboard?child={child_id}", status_code=303)
     resp.set_cookie(
-        "eywa_lang",
-        clean_lang,
-        max_age=60 * 60 * 24 * 365,
-        samesite="lax",
-        secure=True,
-    )
-    resp.set_cookie(
         "eywa_onboarding_pw",
         serializer.dumps(existing_pws),
         httponly=True,
@@ -1089,7 +1086,10 @@ async def delete_child_route(request: Request, child_id: str):
             detail="Das letzte Kind kann nicht einzeln entfernt werden. Nutze unten „Konto & Daten löschen“.",
         )
 
-    await _logout_whatsapp_bridge(target["child_user_id"])
+    had_logins = await _logout_whatsapp_bridge(target["child_user_id"])
+    if had_logins:
+        # Let mautrix-whatsapp finish async cleanup_on_logout room parting before Synapse deactivates the user
+        await asyncio.sleep(3)
     await deactivate_matrix_user(target["child_user_id"])
     await db_pool.execute(
         "DELETE FROM children WHERE id = $1 AND family_id = $2",
@@ -1477,13 +1477,6 @@ async def reset_matrix_password_route(
     redirect_url = f"/dashboard?child={child_id}" if child_id else "/dashboard"
     resp = RedirectResponse(url=redirect_url, status_code=303)
     resp.set_cookie(
-        "eywa_lang",
-        clean_lang,
-        max_age=60 * 60 * 24 * 365,
-        samesite="lax",
-        secure=True,
-    )
-    resp.set_cookie(
         "eywa_onboarding_pw",
         serializer.dumps(existing_pws),
         httponly=True,
@@ -1502,10 +1495,20 @@ async def delete_account(request: Request):
         return RedirectResponse(url="/login", status_code=303)
 
     children = await get_family_children(family["id"])
+    had_logins = False
     for c in children:
-        await _logout_whatsapp_bridge(c["child_user_id"])
+        if await _logout_whatsapp_bridge(c["child_user_id"]):
+            had_logins = True
+    if await _logout_whatsapp_bridge(family["parent_user_id"]):
+        had_logins = True
+
+    if had_logins:
+        # Give mautrix-whatsapp time to finish async cleanup_on_logout room parting
+        # so Synapse deactivate_account does not hit 403 "not in room" races.
+        await asyncio.sleep(4)
+
+    for c in children:
         await deactivate_matrix_user(c["child_user_id"])
-    await _logout_whatsapp_bridge(family["parent_user_id"])
     await deactivate_matrix_user(family["parent_user_id"])
 
     # Remove family row (cascades to children & family_rooms; eywa-guardian stops observers within 10s)

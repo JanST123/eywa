@@ -341,6 +341,8 @@ class MultiTenantGuardianRunner:
             except asyncio.CancelledError:
                 break
             except Exception as exc:  # noqa: BLE001
+                if self._stopping:
+                    break
                 logger.error("Fehler im Multi-Tenant DB-Sync-Loop: %s", exc)
 
             await asyncio.sleep(10)

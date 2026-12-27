@@ -1360,6 +1360,9 @@ class MatrixGuardianService:
             except asyncio.CancelledError:
                 break
             except Exception as exc:  # noqa: BLE001
+                if self._stopping:
+                    logger.info("[%s] Child-Observer Sync-Loop beendet (Shutdown).", observer.family.family_id)
+                    break
                 logger.error("[%s] Fehler im Child-Observer Sync-Loop: %s", observer.family.family_id, exc)
                 await asyncio.sleep(5)
 
@@ -1406,6 +1409,9 @@ class MatrixGuardianService:
             except asyncio.CancelledError:
                 break
             except Exception as exc:  # noqa: BLE001
+                if self._stopping:
+                    logger.info("Guardian-Bot Sync-Loop beendet (Shutdown).")
+                    break
                 logger.error("Fehler im Guardian-Bot Sync-Loop: %s", exc)
                 await asyncio.sleep(5)
 
