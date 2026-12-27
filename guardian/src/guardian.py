@@ -118,7 +118,7 @@ class FamilyObserver:
 
         uid = self.family.child.user_id
         obs_dev = self.client.device_id or ""
-        hs_url = self.app_config.matrix.homeserver_url.rstrip("/")
+        hs_url = (self.client.homeserver or self.app_config.homeserver.url).rstrip("/")
         token = self.client.access_token or ""
         result: Dict[str, object] = {
             "observer_device_id": obs_dev,
