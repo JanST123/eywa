@@ -124,6 +124,12 @@ spec:
                   key: SMTP_FROM
             - name: DASHBOARD_URL
               value: "https://eywa.chat/dashboard"
+            - name: SENTRY_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SENTRY_DSN
+                  optional: true
           volumeMounts:
             - name: guardian-data
               mountPath: /data

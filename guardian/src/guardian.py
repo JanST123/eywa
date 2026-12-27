@@ -447,7 +447,13 @@ class FamilyObserver:
                 metrics.record_ai_scan(ok=True, message_count=count, duration_seconds=time.monotonic() - t0)
             except Exception as exc:  # noqa: BLE001
                 metrics.record_ai_scan(ok=False, message_count=count, duration_seconds=time.monotonic() - t0)
-                logger.error("Fehler bei der Gemini-Sicherheitsanalyse für %s: %s", room_id, exc)
+                logger.error(
+                    "Fehler bei der Gemini-Sicherheitsanalyse (model=%s) für %s: %s",
+                    self.app_config.gemini.model,
+                    room_id,
+                    exc,
+                    exc_info=True,
+                )
                 return None
 
             min_sev = SeverityLevel(self.app_config.analysis.min_alert_severity.lower())
@@ -1093,7 +1099,12 @@ class MatrixGuardianService:
             metrics.inc_ai_summary(ok=True)
         except Exception as exc:  # noqa: BLE001
             metrics.inc_ai_summary(ok=False)
-            logger.error("Fehler bei Gruppen-Zusammenfassung: %s", exc)
+            logger.error(
+                "Fehler bei Gruppen-Zusammenfassung (model=%s): %s",
+                self.config.gemini.model,
+                exc,
+                exc_info=True,
+            )
             await self.send_parent_message(
                 observer.family,
                 f"❌ Fehler bei der KI-Zusammenfassung: `{exc}`",

@@ -185,6 +185,9 @@ spec:
                   txt = pathlib.Path(f"/templates/{name}.tmpl").read_text()
                   for k, v in repl.items():
                       txt = txt.replace(k, v)
+                  sentry_dsn = os.environ.get("SENTRY_DSN", "").strip()
+                  if name == "homeserver.yaml" and sentry_dsn:
+                      txt += f'\nsentry:\n  dsn: "{sentry_dsn}"\n'
                   out = pathlib.Path(f"/data/{name}")
                   out.write_text(txt)
                   os.chmod(out, 0o640)

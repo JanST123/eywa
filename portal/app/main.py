@@ -34,6 +34,29 @@ logging.basicConfig(
 )
 logger = logging.getLogger("eywa_portal")
 
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.fastapi import FastApiIntegration
+        from sentry_sdk.integrations.logging import LoggingIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            environment=os.environ.get("SENTRY_ENVIRONMENT", "production"),
+            release="eywa-portal",
+            send_default_pii=False,
+            traces_sample_rate=0.0,
+            integrations=[
+                FastApiIntegration(),
+                LoggingIntegration(level=logging.INFO, event_level=logging.ERROR),
+            ],
+        )
+        sentry_sdk.set_tag("service", "eywa-portal")
+        logger.info("Bugsink/Sentry Error-Reporting aktiviert (eywa-portal).")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Sentry-Initialisierung übersprungen: %s", exc)
+
 DB_URL = os.environ.get("PORTAL_DB_URL", "")
 MATRIX_HOMESERVER_URL = os.environ.get(
     "MATRIX_HOMESERVER_URL", "http://matrix-synapse.eywa.svc.cluster.local:8008"

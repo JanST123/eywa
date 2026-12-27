@@ -599,7 +599,12 @@ class MultiTenantGuardianRunner:
                 metrics.inc_ai_summary(ok=True)
             except Exception as exc:  # noqa: BLE001
                 metrics.inc_ai_summary(ok=False)
-                logger.error("Fehler bei interner Gruppen-Zusammenfassung: %s", exc)
+                logger.error(
+                    "Fehler bei interner Gruppen-Zusammenfassung (model=%s): %s",
+                    self.service.config.gemini.model,
+                    exc,
+                    exc_info=True,
+                )
                 return web.json_response({"ok": False, "error": f"KI-Fehler: {exc}"}, status=500)
 
             return web.json_response(

@@ -105,6 +105,12 @@ spec:
                 secretKeyRef:
                   name: eywa-secrets
                   key: SMTP_FROM
+            - name: SENTRY_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: eywa-secrets
+                  key: SENTRY_DSN
+                  optional: true
           readinessProbe:
             httpGet:
               path: /health

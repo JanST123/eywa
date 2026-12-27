@@ -23,11 +23,37 @@ def setup_logging(level_name: str) -> None:
     )
 
 
+def init_sentry() -> None:
+    dsn = os.environ.get("SENTRY_DSN", "").strip()
+    if not dsn:
+        return
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.logging import LoggingIntegration
+
+        sentry_sdk.init(
+            dsn=dsn,
+            environment=os.environ.get("SENTRY_ENVIRONMENT", "production"),
+            release="eywa-guardian",
+            send_default_pii=False,
+            traces_sample_rate=0.0,
+            integrations=[
+                LoggingIntegration(level=logging.INFO, event_level=logging.ERROR),
+            ],
+        )
+        sentry_sdk.set_tag("service", "eywa-guardian")
+        sentry_sdk.set_tag("gemini_model", os.environ.get("GEMINI_MODEL", "unknown"))
+        logging.getLogger("matrix_guardian").info("Bugsink/Sentry Error-Reporting aktiviert (eywa-guardian).")
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("matrix_guardian").warning("Sentry-Initialisierung übersprungen: %s", exc)
+
+
 async def async_main(config_path: str | None) -> int:
     db_url = os.environ.get("GUARDIAN_DB_URL", "").strip()
 
     if db_url:
         setup_logging(os.environ.get("LOG_LEVEL", "INFO"))
+        init_sentry()
         logger = logging.getLogger("matrix_guardian")
         logger.info("Starte Eywa Matrix Child Guardian im Multi-Tenant PostgreSQL-Modus...")
         runner = MultiTenantGuardianRunner(db_url=db_url)
@@ -56,6 +82,7 @@ async def async_main(config_path: str | None) -> int:
         return 1
 
     setup_logging(config.storage.log_level)
+    init_sentry()
     logger = logging.getLogger("matrix_guardian")
     logger.info(
         "Starte Matrix Child Guardian (Gemini Modell: %s, Familien: %d)",
