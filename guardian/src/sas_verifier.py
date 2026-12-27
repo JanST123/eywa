@@ -262,6 +262,15 @@ class SasVerificationManager:
         candidates.sort(key=lambda s: s.created_at, reverse=True)
         return candidates[0]
 
+    def _get_olm_device(self, user_id: str, device_id: str):
+        """Safely looks up an OlmDevice in matrix-nio's DeviceStore (which supports [] but not .get())."""
+        if not self.client.olm:
+            return None
+        try:
+            return self.client.olm.device_store[user_id].get(device_id)
+        except KeyError:
+            return None
+
     def _clear_nio_outgoing_for_tx(self, tx_id: str) -> None:
         """Removes any conflicting to-device messages queued by matrix-nio's legacy Sas."""
         if not self.client.olm:
@@ -580,13 +589,13 @@ class SasVerificationManager:
         # 2. Verify the other device's Ed25519 fingerprint key if present in our device store
         other_dev_key_id = f"ed25519:{session.other_device}"
         if other_dev_key_id in event.mac and self.client.olm:
-            olm_device = self.client.olm.device_store.get(session.other_user, {}).get(session.other_device)
+            olm_device = self._get_olm_device(session.other_user, session.other_device)
             if olm_device is None:
                 # Query latest device keys once if not yet cached
                 try:
                     self.client.olm.users_for_key_query.add(session.other_user)
                     await self.client.keys_query()
-                    olm_device = self.client.olm.device_store.get(session.other_user, {}).get(session.other_device)
+                    olm_device = self._get_olm_device(session.other_user, session.other_device)
                 except Exception:  # noqa: BLE001
                     olm_device = None
 
@@ -697,10 +706,9 @@ class SasVerificationManager:
     async def _complete_verification(self, session: SasSession) -> None:
         if not session.done_sent:
             await self._send_done(session)
-        if self.client.olm:
-            olm_device = self.client.olm.device_store.get(session.other_user, {}).get(session.other_device)
-            if olm_device is not None:
-                self.client.verify_device(olm_device)
+        olm_device = self._get_olm_device(session.other_user, session.other_device)
+        if olm_device is not None:
+            self.client.verify_device(olm_device)
         self.sessions.pop(session.transaction_id, None)
 
     async def _send_cancel(
