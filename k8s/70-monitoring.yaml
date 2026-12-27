@@ -127,7 +127,7 @@ data:
           "title": "Eltern-Konten",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
-          "targets": [{ "expr": "eywa_families_total{namespace=\"eywa\"}", "refId": "A" }],
+          "targets": [{ "expr": "max(eywa_families_total{namespace=\"eywa\"})", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "purple" }, "unit": "none" } }
         },
         {
@@ -136,7 +136,7 @@ data:
           "title": "Kinder-Konten",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
-          "targets": [{ "expr": "eywa_children_total{namespace=\"eywa\"}", "refId": "A" }],
+          "targets": [{ "expr": "max(eywa_children_total{namespace=\"eywa\"})", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" }, "unit": "none" } }
         },
         {
@@ -145,7 +145,7 @@ data:
           "title": "WhatsApp Verbunden",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
-          "targets": [{ "expr": "eywa_children_whatsapp_connected_total{namespace=\"eywa\"}", "refId": "A" }],
+          "targets": [{ "expr": "max(eywa_children_whatsapp_connected_total{namespace=\"eywa\"})", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" }, "unit": "none" } }
         },
         {
@@ -154,7 +154,7 @@ data:
           "title": "Aktive Observer",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
-          "targets": [{ "expr": "eywa_active_observers{namespace=\"eywa\"}", "refId": "A" }],
+          "targets": [{ "expr": "max(eywa_active_observers{namespace=\"eywa\"})", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "blue" }, "unit": "none" } }
         },
         {
@@ -163,7 +163,7 @@ data:
           "title": "Geschützte Chats",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
-          "targets": [{ "expr": "sum(eywa_rooms_total{namespace=\"eywa\", trusted=\"false\"})", "refId": "A" }],
+          "targets": [{ "expr": "sum(max by (type) (eywa_rooms_total{namespace=\"eywa\", trusted=\"false\"}))", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "light-orange" }, "unit": "none" } }
         },
         {
@@ -172,7 +172,7 @@ data:
           "title": "Vertrauenswürdige Chats",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
-          "targets": [{ "expr": "sum(eywa_rooms_total{namespace=\"eywa\", trusted=\"true\"})", "refId": "A" }],
+          "targets": [{ "expr": "sum(max by (type) (eywa_rooms_total{namespace=\"eywa\", trusted=\"true\"}))", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "semi-dark-green" }, "unit": "none" } }
         },
         {
@@ -182,10 +182,10 @@ data:
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 7, "w": 12, "x": 0, "y": 5 },
           "targets": [
-            { "expr": "eywa_families_total{namespace=\"eywa\"}", "legendFormat": "Eltern-Konten", "refId": "A" },
-            { "expr": "eywa_children_total{namespace=\"eywa\"}", "legendFormat": "Kinder-Konten", "refId": "B" },
-            { "expr": "eywa_children_whatsapp_connected_total{namespace=\"eywa\"}", "legendFormat": "WhatsApp verbunden", "refId": "C" },
-            { "expr": "eywa_invites_total{namespace=\"eywa\", status=\"used\"}", "legendFormat": "Eingelöste Invites", "refId": "D" }
+            { "expr": "max(eywa_families_total{namespace=\"eywa\"})", "legendFormat": "Eltern-Konten", "refId": "A" },
+            { "expr": "max(eywa_children_total{namespace=\"eywa\"})", "legendFormat": "Kinder-Konten", "refId": "B" },
+            { "expr": "max(eywa_children_whatsapp_connected_total{namespace=\"eywa\"})", "legendFormat": "WhatsApp verbunden", "refId": "C" },
+            { "expr": "max(eywa_invites_total{namespace=\"eywa\", status=\"used\"})", "legendFormat": "Eingelöste Invites", "refId": "D" }
           ],
           "fieldConfig": { "defaults": { "unit": "none", "custom": { "fillOpacity": 15, "lineWidth": 2 } } }
         },
@@ -196,10 +196,10 @@ data:
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 7, "w": 12, "x": 12, "y": 5 },
           "targets": [
-            { "expr": "eywa_rooms_total{namespace=\"eywa\", type=\"group\", trusted=\"false\"}", "legendFormat": "Gruppen (geschützt)", "refId": "A" },
-            { "expr": "eywa_rooms_total{namespace=\"eywa\", type=\"group\", trusted=\"true\"}", "legendFormat": "Gruppen (vertrauenswürdig)", "refId": "B" },
-            { "expr": "eywa_rooms_total{namespace=\"eywa\", type=\"direct\", trusted=\"false\"}", "legendFormat": "Direktchats (geschützt)", "refId": "C" },
-            { "expr": "eywa_rooms_total{namespace=\"eywa\", type=\"direct\", trusted=\"true\"}", "legendFormat": "Direktchats (vertrauenswürdig)", "refId": "D" }
+            { "expr": "max(eywa_rooms_total{namespace=\"eywa\", type=\"group\", trusted=\"false\"})", "legendFormat": "Gruppen (geschützt)", "refId": "A" },
+            { "expr": "max(eywa_rooms_total{namespace=\"eywa\", type=\"group\", trusted=\"true\"})", "legendFormat": "Gruppen (vertrauenswürdig)", "refId": "B" },
+            { "expr": "max(eywa_rooms_total{namespace=\"eywa\", type=\"direct\", trusted=\"false\"})", "legendFormat": "Direktchats (geschützt)", "refId": "C" },
+            { "expr": "max(eywa_rooms_total{namespace=\"eywa\", type=\"direct\", trusted=\"true\"})", "legendFormat": "Direktchats (vertrauenswürdig)", "refId": "D" }
           ],
           "fieldConfig": { "defaults": { "unit": "none", "custom": { "fillOpacity": 15, "lineWidth": 2 } } }
         },
@@ -215,7 +215,7 @@ data:
           "title": "Empfangene Nachrichten (24h)",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 0, "y": 13 },
-          "targets": [{ "expr": "round(increase(eywa_messages_received_total{namespace=\"eywa\"}[24h]))", "refId": "A" }],
+          "targets": [{ "expr": "round(sum(increase(eywa_messages_received_total{namespace=\"eywa\"}[24h])))", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "unit": "none" } }
         },
         {
@@ -224,7 +224,7 @@ data:
           "title": "KI-analysierte Nachrichten (24h)",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 4, "y": 13 },
-          "targets": [{ "expr": "round(increase(eywa_ai_messages_analyzed_total{namespace=\"eywa\"}[24h]))", "refId": "A" }],
+          "targets": [{ "expr": "round(sum(increase(eywa_ai_messages_analyzed_total{namespace=\"eywa\"}[24h])))", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "purple" }, "unit": "none" } }
         },
         {
@@ -233,7 +233,7 @@ data:
           "title": "Gemini KI-Scans (24h)",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 8, "y": 13 },
-          "targets": [{ "expr": "round(increase(eywa_ai_scans_total{namespace=\"eywa\", status=\"ok\"}[24h]))", "refId": "A" }],
+          "targets": [{ "expr": "round(sum(increase(eywa_ai_scans_total{namespace=\"eywa\", status=\"ok\"}[24h])))", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" }, "unit": "none" } }
         },
         {
@@ -242,7 +242,7 @@ data:
           "title": "Gruppen-Zusammenfassungen (24h)",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 12, "y": 13 },
-          "targets": [{ "expr": "round(increase(eywa_ai_summaries_total{namespace=\"eywa\", status=\"ok\"}[24h]))", "refId": "A" }],
+          "targets": [{ "expr": "round(sum(increase(eywa_ai_summaries_total{namespace=\"eywa\", status=\"ok\"}[24h])))", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "blue" }, "unit": "none" } }
         },
         {
@@ -251,7 +251,7 @@ data:
           "title": "Warnungen gesendet (24h)",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 16, "y": 13 },
-          "targets": [{ "expr": "round(sum(increase(eywa_alerts_sent_total{namespace=\"eywa\"}[24h])))", "refId": "A" }],
+          "targets": [{ "expr": "round(sum(increase(eywa_alerts_sent_total{namespace=\"eywa\"}[24h])))", "instant": true, "refId": "A" }],
           "fieldConfig": {
             "defaults": {
               "unit": "none",
@@ -272,7 +272,7 @@ data:
           "title": "Neue Kontakte gemeldet (24h)",
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 4, "w": 4, "x": 20, "y": 13 },
-          "targets": [{ "expr": "round(increase(eywa_new_room_notifications_total{namespace=\"eywa\"}[24h]))", "refId": "A" }],
+          "targets": [{ "expr": "round(sum(increase(eywa_new_room_notifications_total{namespace=\"eywa\"}[24h])))", "instant": true, "refId": "A" }],
           "fieldConfig": { "defaults": { "unit": "none" } }
         },
         {
@@ -282,10 +282,10 @@ data:
           "datasource": { "type": "prometheus", "uid": "$datasource" },
           "gridPos": { "h": 7, "w": 12, "x": 0, "y": 17 },
           "targets": [
-            { "expr": "increase(eywa_messages_received_total{namespace=\"eywa\"}[1h])", "legendFormat": "Empfangene Nachrichten / h", "refId": "A" },
-            { "expr": "increase(eywa_ai_messages_analyzed_total{namespace=\"eywa\"}[1h])", "legendFormat": "KI-analysierte Nachrichten / h", "refId": "B" },
-            { "expr": "increase(eywa_ai_scans_total{namespace=\"eywa\", status=\"ok\"}[1h])", "legendFormat": "KI-Scans (OK) / h", "refId": "C" },
-            { "expr": "increase(eywa_ai_scans_total{namespace=\"eywa\", status=\"error\"}[1h])", "legendFormat": "KI-Scans (Fehler) / h", "refId": "D" }
+            { "expr": "sum(increase(eywa_messages_received_total{namespace=\"eywa\"}[1h]))", "legendFormat": "Empfangene Nachrichten / h", "refId": "A" },
+            { "expr": "sum(increase(eywa_ai_messages_analyzed_total{namespace=\"eywa\"}[1h]))", "legendFormat": "KI-analysierte Nachrichten / h", "refId": "B" },
+            { "expr": "sum(increase(eywa_ai_scans_total{namespace=\"eywa\", status=\"ok\"}[1h]))", "legendFormat": "KI-Scans (OK) / h", "refId": "C" },
+            { "expr": "sum(increase(eywa_ai_scans_total{namespace=\"eywa\", status=\"error\"}[1h]))", "legendFormat": "KI-Scans (Fehler) / h", "refId": "D" }
           ],
           "fieldConfig": { "defaults": { "unit": "none", "custom": { "fillOpacity": 15, "lineWidth": 2 } } }
         },
@@ -297,12 +297,12 @@ data:
           "gridPos": { "h": 7, "w": 12, "x": 12, "y": 17 },
           "targets": [
             {
-              "expr": "rate(eywa_ai_scan_duration_seconds_sum{namespace=\"eywa\"}[15m]) / clamp_min(rate(eywa_ai_scan_duration_seconds_count{namespace=\"eywa\"}[15m]), 0.0001)",
+              "expr": "sum(rate(eywa_ai_scan_duration_seconds_sum{namespace=\"eywa\"}[15m])) / clamp_min(sum(rate(eywa_ai_scan_duration_seconds_count{namespace=\"eywa\"}[15m])), 0.0001)",
               "legendFormat": "Ø Gemini Scan-Dauer (s)",
               "refId": "A"
             },
-            { "expr": "increase(eywa_emails_sent_total{namespace=\"eywa\", status=\"ok\"}[1h])", "legendFormat": "E-Mails gesendet ({{type}}) / h", "refId": "B" },
-            { "expr": "increase(eywa_emails_sent_total{namespace=\"eywa\", status=\"error\"}[1h])", "legendFormat": "E-Mail Fehler ({{type}}) / h", "refId": "C" }
+            { "expr": "sum by (type) (increase(eywa_emails_sent_total{namespace=\"eywa\", status=\"ok\"}[1h]))", "legendFormat": "E-Mails gesendet ({{type}}) / h", "refId": "B" },
+            { "expr": "sum by (type) (increase(eywa_emails_sent_total{namespace=\"eywa\", status=\"error\"}[1h]))", "legendFormat": "E-Mail Fehler ({{type}}) / h", "refId": "C" }
           ],
           "fieldConfig": { "defaults": { "custom": { "fillOpacity": 10, "lineWidth": 2 } } }
         },
@@ -351,6 +351,7 @@ data:
           "targets": [
             {
               "expr": "round(sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=\"eywa\"}[24h])))",
+              "instant": true,
               "legendFormat": "{{pod}}",
               "refId": "A"
             }
