@@ -1352,6 +1352,7 @@ async def delete_account(request: Request):
     for c in children:
         await _logout_whatsapp_bridge(c["child_user_id"])
         await deactivate_matrix_user(c["child_user_id"])
+    await _logout_whatsapp_bridge(family["parent_user_id"])
     await deactivate_matrix_user(family["parent_user_id"])
 
     # Remove family row (cascades to children & family_rooms; eywa-guardian stops observers within 10s)
