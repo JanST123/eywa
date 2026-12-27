@@ -103,9 +103,11 @@ CREATE TABLE IF NOT EXISTS families (
     whatsapp_connected BOOLEAN NOT NULL DEFAULT FALSE,
     feedback_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    language TEXT NOT NULL DEFAULT 'de',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE families ADD COLUMN IF NOT EXISTS feedback_opt_in BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE families ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'de';
 CREATE TABLE IF NOT EXISTS children (
     id TEXT PRIMARY KEY,
     family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
@@ -264,26 +266,60 @@ def generate_invite_code() -> str:
     return f"EYWA-{p1}-{p2}"
 
 
-def send_invite_email_sync(to_email: str, code: str, invite_url: str) -> None:
+def send_invite_email_sync(to_email: str, code: str, invite_url: str, language: str = "de") -> None:
     if not (SMTP_HOST and SMTP_USER and SMTP_PASSWORD):
-        raise RuntimeError("SMTP ist nicht konfiguriert.")
+        raise RuntimeError("SMTP is not configured." if language == "en" else "SMTP ist nicht konfiguriert.")
+    is_en = (language or "de").lower().startswith("en")
     msg = EmailMessage()
-    msg["Subject"] = "Du wurdest zur eywa.chat Beta eingeladen! 🛡️"
+    msg["Subject"] = (
+        "You've been invited to the eywa.chat Beta! 🛡️"
+        if is_en
+        else "Du wurdest zur eywa.chat Beta eingeladen! 🛡️"
+    )
     msg["From"] = SMTP_FROM
     msg["To"] = to_email
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain="eywa.chat")
 
-    text_body = (
-        f"Hallo!\n\n"
-        f"Du wurdest persönlich zur kostenlosen Beta von eywa.chat eingeladen — "
-        f"dem datenschutzfreundlichen WhatsApp-Schutz für Kinder (mit Element X, "
-        f"ohne WhatsApp-Kanäle & Spam-Anrufe, und KI-Warnungen bei Mobbing oder Grooming).\n\n"
-        f"Dein persönlicher Einmal-Invite-Code: {code}\n"
-        f"Direkt registrieren: {invite_url}\n\n"
-        f"Viele Grüße,\nDein eywa.chat Team\n"
-    )
-    html_body = f"""<!DOCTYPE html>
+    if is_en:
+        text_body = (
+            f"Hello!\n\n"
+            f"You have been personally invited to the free Beta of eywa.chat — "
+            f"the privacy-first WhatsApp safety companion for kids (with optional Element X, "
+            f"no WhatsApp Channels or spam calls, and AI alerts for cyberbullying or grooming).\n\n"
+            f"Your personal one-time invite code: {code}\n"
+            f"Sign up directly: {invite_url}\n\n"
+            f"Best regards,\nThe eywa.chat Team\n"
+        )
+        html_body = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"></head>
+<body style="margin:0;padding:24px 12px;background:#fff8fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0e0e11;line-height:1.55;">
+  <div style="max-width:580px;margin:0 auto;background:#ffffff;border:3px solid #0e0e11;border-radius:16px;padding:24px;box-shadow:5px 5px 0 #0e0e11;">
+    <span style="display:inline-block;background:#ff2e93;color:#0e0e11;font-weight:900;font-size:18px;padding:4px 12px;border:2.5px solid #0e0e11;border-radius:10px;">eywa!</span>
+    <span style="display:inline-block;margin-left:8px;background:#ff7a00;color:#0e0e11;font-weight:800;font-size:12px;padding:3px 10px;border:2px solid #0e0e11;border-radius:999px;">BETA INVITE</span>
+    <h1 style="margin:14px 0 12px;font-size:21px;">You've been invited to eywa.chat!</h1>
+    <p>With <strong>eywa!</strong>, kids stay connected to their WhatsApp class groups and friends — without WhatsApp Channels, unknown calls, and with privacy-first AI protection against cyberbullying or grooming.</p>
+    <p style="background:#ffe0f0;border:2px solid #0e0e11;border-radius:10px;padding:12px;font-size:16px;text-align:center;">
+      Your personal invite code:<br>
+      <strong style="font-size:20px;letter-spacing:1px;">{html.escape(code)}</strong>
+    </p>
+    <div style="margin-top:18px;text-align:center;">
+      <a href="{html.escape(invite_url)}" style="display:inline-block;background:#ff7a00;color:#0e0e11;text-decoration:none;font-weight:800;font-size:15px;padding:12px 20px;border:2.5px solid #0e0e11;border-radius:10px;">🚀 Start for free now</a>
+    </div>
+    <p style="margin-top:20px;font-size:12px;color:#6b7280;">More info &amp; open-source code: https://eywa.chat</p>
+  </div>
+</body></html>"""
+    else:
+        text_body = (
+            f"Hallo!\n\n"
+            f"Du wurdest persönlich zur kostenlosen Beta von eywa.chat eingeladen — "
+            f"dem datenschutzfreundlichen WhatsApp-Schutz für Kinder (mit Element X, "
+            f"ohne WhatsApp-Kanäle & Spam-Anrufe, und KI-Warnungen bei Mobbing oder Grooming).\n\n"
+            f"Dein persönlicher Einmal-Invite-Code: {code}\n"
+            f"Direkt registrieren: {invite_url}\n\n"
+            f"Viele Grüße,\nDein eywa.chat Team\n"
+        )
+        html_body = f"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"></head>
 <body style="margin:0;padding:24px 12px;background:#fff8fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0e0e11;line-height:1.55;">
   <div style="max-width:580px;margin:0 auto;background:#ffffff;border:3px solid #0e0e11;border-radius:16px;padding:24px;box-shadow:5px 5px 0 #0e0e11;">
@@ -461,64 +497,130 @@ async def well_known_matrix_client() -> JSONResponse:
     )
 
 
+def detect_language(request: Request) -> str:
+    """Detects preferred UI language ('de' or 'en') from query param, cookie, or Accept-Language header."""
+    q_lang = (request.query_params.get("lang") or "").strip().lower()
+    if q_lang in ("de", "en"):
+        return q_lang
+    c_lang = (request.cookies.get("eywa_lang") or "").strip().lower()
+    if c_lang in ("de", "en"):
+        return c_lang
+    accept = (request.headers.get("accept-language") or "").lower()
+    if accept:
+        # Parse weighted language tags in order of preference
+        prefs = []
+        for idx, part in enumerate(accept.split(",")):
+            sub = part.strip().split(";")
+            tag = sub[0].strip()
+            q = 1.0
+            for param in sub[1:]:
+                if param.strip().startswith("q="):
+                    try:
+                        q = float(param.strip()[2:])
+                    except ValueError:
+                        q = 0.0
+            prefs.append((-q, idx, tag))
+        prefs.sort()
+        for _, _, tag in prefs:
+            if tag.startswith("de"):
+                return "de"
+            if tag.startswith("en"):
+                return "en"
+        # Non-German browser -> default to English
+        return "en"
+    return "de"
+
+
+def render_page(
+    request: Request,
+    name: str,
+    context: Dict[str, Any],
+    status_code: int = 200,
+) -> HTMLResponse:
+    ctx = dict(context)
+    ctx.setdefault("lang", detect_language(request))
+    ctx.setdefault("domain", MATRIX_DOMAIN)
+    return templates.TemplateResponse(request=request, name=name, context=ctx, status_code=status_code)
+
+
+@app.get("/set-lang/{lang}")
+async def set_language_cookie(request: Request, lang: str, next: str = "/"):
+    clean_lang = "en" if lang.lower().startswith("en") else "de"
+    # Prevent open redirects: allow only local relative paths
+    target = next if (next.startswith("/") and not next.startswith("//")) else "/"
+    resp = RedirectResponse(url=target, status_code=303)
+    resp.set_cookie(
+        "eywa_lang",
+        clean_lang,
+        max_age=60 * 60 * 24 * 365,
+        samesite="lax",
+        secure=True,
+    )
+    return resp
+
+
+@app.post("/account/language")
+async def update_account_language(
+    request: Request,
+    language: str = Form("de"),
+    child_id: Optional[str] = Form(None),
+):
+    """Updates the saved Guardian notification & AI language for the logged-in family."""
+    family = await get_current_family(request)
+    if not family or not db_pool:
+        return RedirectResponse(url="/login", status_code=303)
+    clean_lang = "en" if language.lower().startswith("en") else "de"
+    await db_pool.execute(
+        "UPDATE families SET language = $1 WHERE id = $2",
+        clean_lang,
+        family["id"],
+    )
+    redirect_url = f"/dashboard?child={child_id}" if child_id else "/dashboard"
+    resp = RedirectResponse(url=redirect_url, status_code=303)
+    resp.set_cookie(
+        "eywa_lang",
+        clean_lang,
+        max_age=60 * 60 * 24 * 365,
+        samesite="lax",
+        secure=True,
+    )
+    return resp
+
+
 @app.get("/", response_class=HTMLResponse)
 async def landing(request: Request):
     family = await get_current_family(request)
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={"family": family, "domain": MATRIX_DOMAIN},
-    )
+    return render_page(request, "index.html", {"family": family})
 
 
 @app.get("/element-x", response_class=HTMLResponse)
 async def element_x_comparison_page(request: Request):
     family = await get_current_family(request)
-    return templates.TemplateResponse(
-        request=request,
-        name="element_x.html",
-        context={"family": family, "domain": MATRIX_DOMAIN},
-    )
+    return render_page(request, "element_x.html", {"family": family})
 
 
 @app.get("/anleitung", response_class=HTMLResponse)
 async def guide_page(request: Request):
     family = await get_current_family(request)
-    return templates.TemplateResponse(
-        request=request,
-        name="anleitung.html",
-        context={"family": family, "domain": MATRIX_DOMAIN},
-    )
+    return render_page(request, "anleitung.html", {"family": family})
 
 
 @app.get("/datenschutz", response_class=HTMLResponse)
 async def privacy_page(request: Request):
     family = await get_current_family(request)
-    return templates.TemplateResponse(
-        request=request,
-        name="datenschutz.html",
-        context={"family": family, "domain": MATRIX_DOMAIN},
-    )
+    return render_page(request, "datenschutz.html", {"family": family})
 
 
 @app.get("/impressum", response_class=HTMLResponse)
 async def legal_page(request: Request):
     family = await get_current_family(request)
-    return templates.TemplateResponse(
-        request=request,
-        name="impressum.html",
-        context={"family": family, "domain": MATRIX_DOMAIN},
-    )
+    return render_page(request, "impressum.html", {"family": family})
 
 
 @app.get("/haftungsausschluss", response_class=HTMLResponse)
 async def disclaimer_page(request: Request):
     family = await get_current_family(request)
-    return templates.TemplateResponse(
-        request=request,
-        name="haftungsausschluss.html",
-        context={"family": family, "domain": MATRIX_DOMAIN},
-    )
+    return render_page(request, "haftungsausschluss.html", {"family": family})
 
 
 @app.get("/register", response_class=HTMLResponse)
@@ -526,10 +628,10 @@ async def register_form(request: Request, code: str = ""):
     family = await get_current_family(request)
     if family:
         return RedirectResponse(url="/dashboard", status_code=303)
-    return templates.TemplateResponse(
-        request=request,
-        name="register.html",
-        context={"family": None, "error": None, "prefill_code": code.strip().upper()},
+    return render_page(
+        request,
+        "register.html",
+        {"family": None, "error": None, "prefill_code": code.strip().upper()},
     )
 
 
@@ -541,17 +643,20 @@ async def register_submit(
     password: str = Form(...),
     child_name: str = Form(...),
     child_age: int = Form(12),
+    language: str = Form("de"),
     consent_transparent: Optional[str] = Form(None),
     feedback_opt_in: Optional[str] = Form(None),
 ):
     if not db_pool:
         raise HTTPException(status_code=503, detail="Datenbank nicht verfügbar.")
 
+    clean_lang = "en" if (language or "de").strip().lower().startswith("en") else "de"
+
     def _err(msg: str):
-        return templates.TemplateResponse(
-            request=request,
-            name="register.html",
-            context={"family": None, "error": msg, "prefill_code": invite_code.strip().upper()},
+        return render_page(
+            request,
+            "register.html",
+            {"family": None, "error": msg, "prefill_code": invite_code.strip().upper(), "lang": clean_lang},
             status_code=400,
         )
 
@@ -599,9 +704,9 @@ async def register_submit(
         INSERT INTO families (
             id, email, password_hash, parent_user_id, child_user_id,
             child_name, child_age, child_access_token, child_device_id,
-            feedback_opt_in
+            feedback_opt_in, language
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         """,
         family_id,
         clean_email,
@@ -613,6 +718,7 @@ async def register_submit(
         observer_login["access_token"],
         observer_login["device_id"],
         bool(feedback_opt_in),
+        clean_lang,
     )
     await db_pool.execute(
         """
@@ -649,6 +755,13 @@ async def register_submit(
         max_age=60 * 60 * 24 * 14,
     )
     resp.set_cookie(
+        "eywa_lang",
+        clean_lang,
+        max_age=60 * 60 * 24 * 365,
+        samesite="lax",
+        secure=True,
+    )
+    resp.set_cookie(
         "eywa_onboarding_pw",
         serializer.dumps({"parent_pw": parent_matrix_pw, "child_pws": {family_id: child_matrix_pw}}),
         httponly=True,
@@ -664,11 +777,7 @@ async def login_form(request: Request):
     family = await get_current_family(request)
     if family:
         return RedirectResponse(url="/dashboard", status_code=303)
-    return templates.TemplateResponse(
-        request=request,
-        name="login.html",
-        context={"family": None, "error": None},
-    )
+    return render_page(request, "login.html", {"family": None, "error": None})
 
 
 @app.post("/login", response_class=HTMLResponse)
@@ -685,10 +794,12 @@ async def login_submit(
         email.strip().lower(),
     )
     if not row or not verify_password(password, row["password_hash"]):
-        return templates.TemplateResponse(
-            request=request,
-            name="login.html",
-            context={"family": None, "error": "E-Mail oder Passwort ungültig."},
+        lang = detect_language(request)
+        err_msg = "Invalid email or password." if lang == "en" else "E-Mail oder Passwort ungültig."
+        return render_page(
+            request,
+            "login.html",
+            {"family": None, "error": err_msg},
             status_code=401,
         )
 
@@ -857,10 +968,10 @@ async def dashboard(request: Request, child: Optional[str] = None):
 
     invites_remaining = max(0, MAX_INVITES_PER_FAMILY - len(invites))
 
-    return templates.TemplateResponse(
-        request=request,
-        name="dashboard.html",
-        context={
+    return render_page(
+        request,
+        "dashboard.html",
+        {
             "family": family,
             "children": children,
             "active_child": active_child,
@@ -944,6 +1055,13 @@ async def add_child_route(
 
     resp = RedirectResponse(url=f"/dashboard?child={child_id}", status_code=303)
     resp.set_cookie(
+        "eywa_lang",
+        clean_lang,
+        max_age=60 * 60 * 24 * 365,
+        samesite="lax",
+        secure=True,
+    )
+    resp.set_cookie(
         "eywa_onboarding_pw",
         serializer.dumps(existing_pws),
         httponly=True,
@@ -1021,7 +1139,13 @@ async def api_create_invite(request: Request) -> JSONResponse:
     if recipient_email:
         try:
             import asyncio
-            await asyncio.to_thread(send_invite_email_sync, recipient_email, code, invite_url)
+            await asyncio.to_thread(
+                send_invite_email_sync,
+                recipient_email,
+                code,
+                invite_url,
+                family.get("language") or detect_language(request),
+            )
             email_sent = True
         except Exception as exc:  # noqa: BLE001
             logger.error("Fehler beim Senden der Einladungs-E-Mail an %s: %s", recipient_email, exc)
@@ -1352,6 +1476,13 @@ async def reset_matrix_password_route(
 
     redirect_url = f"/dashboard?child={child_id}" if child_id else "/dashboard"
     resp = RedirectResponse(url=redirect_url, status_code=303)
+    resp.set_cookie(
+        "eywa_lang",
+        clean_lang,
+        max_age=60 * 60 * 24 * 365,
+        samesite="lax",
+        secure=True,
+    )
     resp.set_cookie(
         "eywa_onboarding_pw",
         serializer.dumps(existing_pws),

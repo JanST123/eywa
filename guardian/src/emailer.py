@@ -119,11 +119,52 @@ class EmailNotifier:
         to_email: str,
         child_name: str,
         info: BridgedRoomInfo,
+        language: str = "de",
     ) -> bool:
-        participants_preview = ", ".join(info.ghost_display_names[:8]) or "Noch keine Details"
+        is_en = (language or "de").lower().startswith("en")
+        participants_preview = ", ".join(info.ghost_display_names[:8]) or (
+            "No details yet" if is_en else "Noch keine Details"
+        )
         if len(info.ghost_display_names) > 8:
-            participants_preview += f" (+{len(info.ghost_display_names) - 8} weitere)"
+            more = f" (+{len(info.ghost_display_names) - 8} more)" if is_en else f" (+{len(info.ghost_display_names) - 8} weitere)"
+            participants_preview += more
         now_str = datetime.now(timezone.utc).strftime("%d.%m.%Y %H:%M UTC")
+
+        if is_en:
+            chat_type = f"{info.bridge_network} Group Chat" if info.is_group_chat else f"{info.bridge_network} Direct Chat"
+            subject = f"eywa! New {chat_type} for {child_name}: {info.display_name}"
+            text_body = (
+                f"New {chat_type} detected for {child_name}:\n\n"
+                f"- Name / Contact: {info.display_name}\n"
+                f"- Type: {chat_type}\n"
+                f"- Participants: {info.total_member_count}\n"
+                f"- Detected contacts: {participants_preview}\n"
+                f"- Time: {now_str}\n\n"
+                f"Tip: If this is a family member or trusted contact, mark them as 'Trusted' in the dashboard "
+                f"with one click: {self.dashboard_url}\n"
+            )
+            body_html = f"""
+            <p>A new chat was detected for <strong>{html.escape(child_name)}</strong>:</p>
+            <ul style="padding-left:18px;">
+              <li><strong>Name / Contact:</strong> {html.escape(info.display_name)}</li>
+              <li><strong>Type:</strong> {html.escape(chat_type)}</li>
+              <li><strong>Participants:</strong> {info.total_member_count}</li>
+              <li><strong>Detected contacts:</strong> {html.escape(participants_preview)}</li>
+              <li><strong>Time:</strong> {now_str}</li>
+            </ul>
+            <p style="background:#ecfdf5;border:1.5px solid #0e0e11;border-radius:10px;padding:10px 12px;font-size:14px;">
+              💚 <strong>Tip:</strong> Is this a family member (e.g. Mom, Dad, Grandma)? Simply mark the chat as <em>Trusted</em> in the dashboard to avoid unnecessary alerts.
+            </p>
+            """
+            html_body = _wrap_html_email(
+                title=f"New chat for {child_name}: {info.display_name}",
+                badge_text="NEW CONTACT",
+                badge_bg="#ff7a00",
+                body_html=body_html,
+                cta_label="💚 Manage in Dashboard",
+                cta_url=self.dashboard_url,
+            )
+            return await self.send_email(to_email, subject, text_body, html_body)
 
         subject = f"eywa! Neuer {info.chat_type_label_de} bei {child_name}: {info.display_name}"
         text_body = (
@@ -166,22 +207,84 @@ class EmailNotifier:
         info: BridgedRoomInfo,
         result: SafetyAnalysisResult,
         cooldown_days: int = 14,
+        language: str = "de",
     ) -> bool:
-        sev_labels = {
-            "low": "Niedrig",
-            "medium": "Mittel",
-            "high": "Hoch",
-            "critical": "KRITISCH",
-        }
+        is_en = (language or "de").lower().startswith("en")
+        sev_labels = (
+            {"low": "Low", "medium": "Medium", "high": "High", "critical": "CRITICAL"}
+            if is_en
+            else {"low": "Niedrig", "medium": "Mittel", "high": "Hoch", "critical": "KRITISCH"}
+        )
         sev_text = sev_labels.get(result.severity, result.severity.upper())
 
         cat_labels = []
         for cat in result.categories:
             try:
-                cat_labels.append(RiskCategory(cat).label_de)
+                cat_labels.append(RiskCategory(cat).label("en" if is_en else "de"))
             except ValueError:
                 cat_labels.append(cat)
-        categories_str = ", ".join(cat_labels) or "Auffälliger Inhalt"
+        categories_str = ", ".join(cat_labels) or ("Flagged Content" if is_en else "Auffälliger Inhalt")
+
+        if is_en:
+            chat_type = f"{info.bridge_network} Group Chat" if info.is_group_chat else f"{info.bridge_network} Direct Chat"
+            excerpts_text = "\n\n".join(
+                f"  > {ex.anonymized_sender}: \"{ex.excerpt}\"\n  > (Reason: {ex.reason})"
+                for ex in result.excerpts[:3]
+            ) or "(No verbatim excerpts included)"
+            excerpts_html = "".join(
+                f"""<blockquote style="margin:8px 0;padding:10px 12px;background:#fff0f6;border-left:4px solid #ff2e93;border-radius:6px;">
+                  <strong>{html.escape(ex.anonymized_sender)}:</strong> “{html.escape(ex.excerpt)}”<br>
+                  <span style="font-size:13px;color:#526077;">Reason: {html.escape(ex.reason)}</span>
+                </blockquote>"""
+                for ex in result.excerpts[:3]
+            ) or "<p><em>No verbatim excerpts included.</em></p>"
+            cooldown_text = (
+                f"\nNote: Automatic alerts for this chat are now paused for {cooldown_days} days.\n"
+                if cooldown_days > 0
+                else ""
+            )
+            cooldown_html = (
+                f'<p style="font-size:13px;color:#526077;">🔕 Automatic alerts for this chat are now paused for {cooldown_days} days.</p>'
+                if cooldown_days > 0
+                else ""
+            )
+            subject = f"🚨 eywa! Child Safety Alert for {child_name} ({info.display_name})"
+            text_body = (
+                f"Child Safety Alert for {child_name}\n\n"
+                f"- Chat / Room: {info.display_name} ({chat_type})\n"
+                f"- Severity: {sev_text}\n"
+                f"- Category(ies): {categories_str}\n\n"
+                f"AI Assessment:\n{result.summary_de}\n\n"
+                f"Relevant Excerpts (anonymized):\n{excerpts_text}\n\n"
+                f"Advice for Parents:\n{result.parent_advice_de}\n"
+                f"{cooldown_text}\n"
+                f"Open Dashboard: {self.dashboard_url}\n"
+            )
+            body_html = f"""
+            <ul style="padding-left:18px;">
+              <li><strong>Chat / Room:</strong> {html.escape(info.display_name)} ({html.escape(chat_type)})</li>
+              <li><strong>Severity:</strong> {html.escape(sev_text)}</li>
+              <li><strong>Category(ies):</strong> {html.escape(categories_str)}</li>
+            </ul>
+            <h3 style="margin:16px 0 6px;font-size:16px;">AI Assessment</h3>
+            <p style="margin-top:0;">{html.escape(result.summary_de)}</p>
+            <h3 style="margin:16px 0 6px;font-size:16px;">Relevant Excerpts (anonymized)</h3>
+            {excerpts_html}
+            <div style="margin-top:14px;padding:12px;background:#fff0e0;border:1.5px solid #0e0e11;border-radius:10px;">
+              <strong>💡 Advice for Parents:</strong><br>
+              {html.escape(result.parent_advice_de)}
+            </div>
+            {cooldown_html}
+            """
+            html_body = _wrap_html_email(
+                title=f"Child Safety Alert for {child_name}",
+                badge_text=f"ALERT · {sev_text.upper()}",
+                badge_bg="#ff2e93",
+                body_html=body_html,
+                cta_label="🛡️ Open Eywa Dashboard",
+                cta_url=self.dashboard_url,
+            )
+            return await self.send_email(to_email, subject, text_body, html_body)
 
         excerpts_text = "\n\n".join(
             f"  > {ex.anonymized_sender}: \"{ex.excerpt}\"\n  > (Grund: {ex.reason})"
@@ -250,13 +353,59 @@ class EmailNotifier:
         to_email: str,
         child_name: str,
         child_id: str = "",
+        language: str = "de",
     ) -> bool:
         """Notifies parents when a child's WhatsApp bridge link was removed or expired."""
         if not self.enabled or not to_email:
             return False
 
+        is_en = (language or "de").lower().startswith("en")
         now_str = datetime.now(timezone.utc).strftime("%d.%m.%Y %H:%M UTC")
         cta_url = f"{self.dashboard_url}?child={child_id}" if child_id else self.dashboard_url
+
+        if is_en:
+            subject = f"⚠️ eywa! Notice: WhatsApp protection for {child_name} was disconnected"
+            text_body = (
+                f"Hello!\n\n"
+                f"The WhatsApp connection for {child_name} was disconnected ({now_str}).\n"
+                f"While WhatsApp is unlinked, eywa! cannot check new messages or contacts.\n\n"
+                f"Possible reasons:\n"
+                f"- The linked device 'Eywa Safe Messenger' was removed in WhatsApp on the child's phone.\n"
+                f"- In Mode 2 (Element X), the WhatsApp app was offline for more than 14 days.\n\n"
+                f"How to restore protection:\n"
+                f"Open the eywa! dashboard and scan the WhatsApp QR code again:\n"
+                f"{cta_url}\n"
+            )
+            body_html = f"""
+            <p style="margin-top:0;">
+              The WhatsApp connection for <strong>{html.escape(child_name)}</strong> was disconnected
+              <span style="color:#526077;">({html.escape(now_str)})</span>.
+            </p>
+            <p>
+              While WhatsApp is unlinked, <strong>AI child protection is paused</strong> —
+              new contacts and messages are currently not being checked.
+            </p>
+            <div style="margin:14px 0;padding:12px;background:#fff0e0;border:1.5px solid #0e0e11;border-radius:10px;">
+              <strong>Possible reasons:</strong>
+              <ul style="margin:6px 0 0;padding-left:18px;">
+                <li>The linked device <em>“Eywa Safe Messenger”</em> was removed in WhatsApp on the phone.</li>
+                <li>In Mode 2 (Element X), the original WhatsApp app was offline for more than <strong>14 days</strong>.</li>
+              </ul>
+            </div>
+            <p style="margin-bottom:0;">
+              Talk briefly with {html.escape(child_name)} and re-link WhatsApp via QR code in the dashboard.
+            </p>
+            """
+            html_body = _wrap_html_email(
+                title=f"WhatsApp connection for {child_name} disconnected",
+                badge_text="DISCONNECTED",
+                badge_bg="#ff7a00",
+                body_html=body_html,
+                cta_label="📷 Re-link in Dashboard",
+                cta_url=cta_url,
+            )
+            return await self.send_email(to_email, subject, text_body, html_body)
+
         subject = f"⚠️ eywa! Hinweis: WhatsApp-Schutz für {child_name} wurde getrennt"
         text_body = (
             f"Hallo!\n\n"

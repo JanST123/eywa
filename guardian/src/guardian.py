@@ -283,6 +283,7 @@ class FamilyObserver:
                 to_email=self.family.parent_email,
                 child_name=self.family.child_name,
                 info=info,
+                language=self.family.language,
             )
             metrics.inc_email_sent("new_room", bool(sent))
 
@@ -443,6 +444,7 @@ class FamilyObserver:
                     anonymized_transcript=transcript,
                     room_type_label=info.chat_type_label_de,
                     child_age=self.family.child_age,
+                    language=self.family.language,
                 )
                 metrics.record_ai_scan(ok=True, message_count=count, duration_seconds=time.monotonic() - t0)
             except Exception as exc:  # noqa: BLE001
@@ -527,6 +529,7 @@ class FamilyObserver:
                 info=info,
                 result=result,
                 cooldown_days=cooldown_days,
+                language=self.family.language,
             )
             metrics.inc_email_sent("alert", bool(sent))
 
@@ -1095,6 +1098,7 @@ class MatrixGuardianService:
                 anonymized_transcript=transcript,
                 group_name=target.display_name,
                 child_age=observer.family.child_age,
+                language=observer.family.language,
             )
             metrics.inc_ai_summary(ok=True)
         except Exception as exc:  # noqa: BLE001

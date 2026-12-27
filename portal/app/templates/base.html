@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="{{ lang or 'de' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}eywa! — Sicherer WhatsApp-Schutz für Kinder{% endblock %}</title>
-  <meta name="description" content="Eywa schützt Kinder bei WhatsApp durch Element X, KI-Gefahrenerkennung im Arbeitsspeicher und Privatsphäre-Schutz — kostenlos & Open Source.">
+  <title>{% block title %}{% if lang == 'en' %}eywa! — Safe WhatsApp Protection for Kids{% else %}eywa! — Sicherer WhatsApp-Schutz für Kinder{% endif %}{% endblock %}</title>
+  <meta name="description" content="{% if lang == 'en' %}Eywa protects children on WhatsApp with in-RAM AI safety checks, optional Element X mode, and strict privacy — free & open source.{% else %}Eywa schützt Kinder bei WhatsApp durch Element X, KI-Gefahrenerkennung im Arbeitsspeicher und Privatsphäre-Schutz — kostenlos & Open Source.{% endif %}">
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <style>
     /* Self-hosted Average Sans (SIL Open Font License 1.1 - Copyright (c) 2012 Eduardo Tunni) */
@@ -420,15 +420,19 @@
         <span class="brand-beta">BETA</span>
       </a>
       <nav class="nav-links">
-        <a href="/anleitung" class="nav-link">Anleitung</a>
-        <a href="/#so-funktionierts" class="nav-link">So klappt's</a>
+        <a href="/anleitung" class="nav-link">{% if lang == 'en' %}Guide{% else %}Anleitung{% endif %}</a>
+        <a href="/#so-funktionierts" class="nav-link">{% if lang == 'en' %}How it works{% else %}So klappt's{% endif %}</a>
         <a href="/#selfhosting" class="nav-link">Self-Hosting</a>
-        <a href="/datenschutz" class="nav-link">Datenschutz</a>
+        <a href="/datenschutz" class="nav-link">{% if lang == 'en' %}Privacy{% else %}Datenschutz{% endif %}</a>
+        <span style="display:inline-flex; gap:0.2rem; align-items:center; border:2px solid var(--ink); border-radius:999px; padding:0.15rem 0.35rem; background:#fff; font-size:0.8rem;">
+          <a href="/set-lang/de?next={{ request.url.path }}" style="padding:0.1rem 0.35rem; border-radius:999px; {% if lang != 'en' %}background:var(--pink); color:var(--ink);{% else %}color:var(--muted);{% endif %} text-decoration:none;">DE</a>
+          <a href="/set-lang/en?next={{ request.url.path }}" style="padding:0.1rem 0.35rem; border-radius:999px; {% if lang == 'en' %}background:var(--pink); color:var(--ink);{% else %}color:var(--muted);{% endif %} text-decoration:none;">EN</a>
+        </span>
         {% if family %}
-          <a href="/dashboard" class="btn btn-primary">Mein Bereich</a>
+          <a href="/dashboard" class="btn btn-primary">{% if lang == 'en' %}Dashboard{% else %}Mein Bereich{% endif %}</a>
         {% else %}
           <a href="/login" class="btn btn-secondary">Login</a>
-          <a href="/register" class="btn btn-primary">Kostenlos starten!</a>
+          <a href="/register" class="btn btn-primary">{% if lang == 'en' %}Start for free!{% else %}Kostenlos starten!{% endif %}</a>
         {% endif %}
       </nav>
     </div>
@@ -438,11 +442,11 @@
   </main>
   <footer>
     <p>
-      <strong>eywa!</strong> — Open-Source Jugendschutz für WhatsApp über Matrix &amp; Element X ·
+      <strong>eywa!</strong> — {% if lang == 'en' %}Open-Source Child Protection for WhatsApp via Matrix &amp; Element X{% else %}Open-Source Jugendschutz für WhatsApp über Matrix &amp; Element X{% endif %} ·
       <a href="https://github.com/JanST123/eywa" target="_blank" rel="noopener">GitHub (MIT)</a> ·
-      <a href="/datenschutz">Datenschutz</a> ·
-      <a href="/haftungsausschluss">Haftungsausschluss</a> ·
-      <a href="/impressum">Impressum</a>
+      <a href="/datenschutz">{% if lang == 'en' %}Privacy{% else %}Datenschutz{% endif %}</a> ·
+      <a href="/haftungsausschluss">{% if lang == 'en' %}Disclaimer{% else %}Haftungsausschluss{% endif %}</a> ·
+      <a href="/impressum">{% if lang == 'en' %}Imprint{% else %}Impressum{% endif %}</a>
     </p>
   </footer>
 </body>

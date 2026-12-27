@@ -45,8 +45,11 @@ CREATE TABLE IF NOT EXISTS families (
     whatsapp_connected BOOLEAN NOT NULL DEFAULT FALSE,
     whatsapp_connected_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    language TEXT NOT NULL DEFAULT 'de',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE families ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'de';
 
 ALTER TABLE children ADD COLUMN IF NOT EXISTS whatsapp_connected_at TIMESTAMPTZ;
 UPDATE children SET whatsapp_connected_at = created_at WHERE whatsapp_connected = TRUE AND whatsapp_connected_at IS NULL;
@@ -63,8 +66,11 @@ CREATE TABLE IF NOT EXISTS children (
     whatsapp_connected BOOLEAN NOT NULL DEFAULT FALSE,
     whatsapp_connected_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    language TEXT NOT NULL DEFAULT 'de',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE families ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'de';
 
 ALTER TABLE children ADD COLUMN IF NOT EXISTS whatsapp_connected_at TIMESTAMPTZ;
 UPDATE children SET whatsapp_connected_at = created_at WHERE whatsapp_connected = TRUE AND whatsapp_connected_at IS NULL;
@@ -233,6 +239,7 @@ class MultiTenantGuardianRunner:
                 c.id AS id,
                 f.email AS email,
                 f.parent_user_id AS parent_user_id,
+                f.language AS language,
                 c.child_user_id AS child_user_id,
                 c.child_name AS child_name,
                 c.child_age AS child_age,
@@ -261,6 +268,7 @@ class MultiTenantGuardianRunner:
                     parent_user_ids=[r["parent_user_id"]],
                     parent_email=r["email"] or "",
                     parent_alert_room_id=r["parent_alert_room_id"] or "",
+                    language=r["language"] or "de",
                 )
             )
         return result
@@ -277,6 +285,9 @@ class MultiTenantGuardianRunner:
 
                 # 1. Start observers for newly registered families
                 for fam in active_families:
+                    if fam.family_id in self.service.observers:
+                        # Sync live language updates from Dashboard without restarting observer
+                        self.service.observers[fam.family_id].family.language = fam.language
                     if fam.family_id not in self.service.observers:
                         logger.info(
                             "Neue Familie '%s' (%s) erkannt — starte dynamischen Observer...",
@@ -368,7 +379,8 @@ class MultiTenantGuardianRunner:
                         c.family_id AS family_id,
                         c.child_user_id AS child_user_id,
                         c.child_name AS child_name,
-                        f.email AS parent_email
+                        f.email AS parent_email,
+                        f.language AS language
                     FROM children c
                     JOIN families f ON c.family_id = f.id
                     WHERE c.is_active = TRUE
@@ -457,6 +469,7 @@ class MultiTenantGuardianRunner:
                                     to_email=parent_email,
                                     child_name=r["child_name"],
                                     child_id=child_id,
+                                    language=r["language"] or "de",
                                 )
                                 metrics.inc_email_sent("disconnect", bool(sent))
             except asyncio.CancelledError:
@@ -595,6 +608,7 @@ class MultiTenantGuardianRunner:
                     anonymized_transcript=transcript,
                     group_name=group_name,
                     child_age=observer.family.child_age,
+                    language=observer.family.language,
                 )
                 metrics.inc_ai_summary(ok=True)
             except Exception as exc:  # noqa: BLE001

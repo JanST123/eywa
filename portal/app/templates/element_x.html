@@ -1,6 +1,132 @@
 {% extends "base.html" %}
-{% block title %}Modus 2: Element X vs. WhatsApp — eywa.chat{% endblock %}
+{% set is_en = (lang == 'en') %}
+{% block title %}{% if is_en %}Mode 2: Element X vs. WhatsApp — eywa.chat{% else %}Modus 2: Element X vs. WhatsApp — eywa.chat{% endif %}{% endblock %}
 {% block content %}
+{% if is_en %}
+<section style="text-align:center; max-width: 820px; margin: 1rem auto 2.5rem;">
+  <div class="tag" style="background: var(--orange);">MODE 2 · FULL PROTECTION IN DETAIL</div>
+  <br>
+  <h1 style="font-size: clamp(1.8rem, 4vw, 2.7rem); margin: 0.4rem 0 1rem;">
+    Element X vs. WhatsApp
+  </h1>
+  <p class="muted" style="font-size: 1.1rem; margin: 0 auto 1.5rem; max-width: 700px;">
+    In <strong>Mode 2</strong>, your child chats via the open-source app <strong>Element X</strong> instead of the WhatsApp app.
+    All friends, family, and class groups stay completely reachable — while distracting and risky WhatsApp features simply disappear.
+  </p>
+  <div style="display:flex; gap:0.8rem; justify-content:center; flex-wrap:wrap;">
+    {% if family %}
+      <a href="/dashboard" class="btn btn-primary">🛡️ Go to Family Dashboard</a>
+    {% else %}
+      <a href="/register" class="btn btn-primary">🚀 Start for free (Beta)</a>
+    {% endif %}
+    <a href="/#modi" class="btn btn-outline">← Back to overview</a>
+  </div>
+</section>
+
+<section class="card" style="margin-bottom: 2rem; overflow-x: auto;">
+  <h2 style="margin-top:0;">🔍 Feature Comparison at a Glance</h2>
+  <table style="width:100%; border-collapse:collapse; font-size:0.96rem; min-width:560px;">
+    <thead>
+      <tr style="background:var(--pink-soft); border-bottom:2.5px solid var(--ink);">
+        <th style="text-align:left; padding:0.75rem;">Feature</th>
+        <th style="text-align:left; padding:0.75rem; border-left:2px solid var(--ink);">🛡️ Mode 2: Element X</th>
+        <th style="text-align:left; padding:0.75rem; border-left:2px solid var(--ink);">🌱 Mode 1: WhatsApp</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1.5px solid #e5e7eb;">
+        <td style="padding:0.7rem;"><strong>Text messages, emojis &amp; reactions</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">✅ Fully supported</td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">✅ Fully supported</td>
+      </tr>
+      <tr style="border-bottom:1.5px solid #e5e7eb; background:#fafafa;">
+        <td style="padding:0.7rem;"><strong>Photos, videos &amp; voice messages</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">✅ Send &amp; receive</td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">✅ Send &amp; receive</td>
+      </tr>
+      <tr style="border-bottom:1.5px solid #e5e7eb;">
+        <td style="padding:0.7rem;"><strong>WhatsApp groups (class, club, family)</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">✅ All groups work normally</td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">✅ All groups work normally</td>
+      </tr>
+      <tr style="border-bottom:1.5px solid #e5e7eb; background:#fafafa;">
+        <td style="padding:0.7rem;"><strong>AI child safety, alerts &amp; group summaries</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">✅ Fully automatic</td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">✅ Fully automatic</td>
+      </tr>
+      <tr style="border-bottom:1.5px solid #e5e7eb; background:#ecfdf5;">
+        <td style="padding:0.7rem;"><strong>WhatsApp Channels (news, influencers, ads)</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);"><strong>🛡️ Completely gone</strong> (does not exist)</td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">⚠️ Visible in WhatsApp</td>
+      </tr>
+      <tr style="border-bottom:1.5px solid #e5e7eb; background:#ecfdf5;">
+        <td style="padding:0.7rem;"><strong>WhatsApp Status / Stories</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);"><strong>🛡️ Disabled</strong> (no status spam)</td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">⚠️ Visible in WhatsApp</td>
+      </tr>
+      <tr style="border-bottom:1.5px solid #e5e7eb; background:#ecfdf5;">
+        <td style="padding:0.7rem;"><strong>Meta AI Chatbot</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);"><strong>🛡️ Not present</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">⚠️ Built into app</td>
+      </tr>
+      <tr style="border-bottom:1.5px solid #e5e7eb; background:#ecfdf5;">
+        <td style="padding:0.7rem;"><strong>Unknown WhatsApp calls / spam calls</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);"><strong>🛡️ Not possible</strong> (text notice only)</td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">⚠️ Rings directly</td>
+      </tr>
+      <tr style="border-bottom:1.5px solid #e5e7eb; background:#ecfdf5;">
+        <td style="padding:0.7rem;"><strong>Meta tracking on the child's phone</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);"><strong>🛡️ No Meta app active</strong> (open source)</td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">⚠️ WhatsApp app runs actively</td>
+      </tr>
+      <tr style="border-bottom:1.5px solid #e5e7eb;">
+        <td style="padding:0.7rem;"><strong>WhatsApp voice &amp; video calls</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">❌ Not via WhatsApp (use regular calls / FaceTime)</td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">✅ Works</td>
+      </tr>
+      <tr style="border-bottom:1.5px solid #e5e7eb; background:#fafafa;">
+        <td style="padding:0.7rem;"><strong>Live location &amp; polls</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">⚠️ Limited (static location works)</td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);">✅ Fully supported</td>
+      </tr>
+      <tr>
+        <td style="padding:0.7rem;"><strong>Switching between modes</strong></td>
+        <td style="padding:0.7rem; border-left:2px solid var(--ink);" colspan="2">
+          🔄 <strong>Possible anytime without losing data!</strong> You can start in Mode 1 and switch to Element X later (or vice versa).
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<div class="grid grid-2" style="margin-bottom: 2rem;">
+  <div class="card card-pink">
+    <h2 style="margin-top:0;">📱 How to set up Mode 2</h2>
+    <ol class="muted" style="padding-left:1.25rem; margin-bottom:0.85rem;">
+      <li><strong>Sign into Element X first:</strong> Install <a href="https://apps.apple.com/app/element-x-secure-chat-call/id1631335820" target="_blank" rel="noopener">Element X (iOS)</a> or <a href="https://play.google.com/store/apps/details?id=io.element.android.x" target="_blank" rel="noopener">Element X (Android)</a> on your child's phone and sign in with server <code>{{ domain }}</code> + the child username. <em>(This ensures encryption keys exist before WhatsApp imports chats!)</em></li>
+      <li><strong>Link WhatsApp afterwards:</strong> Scan the QR code once in your <code>eywa.chat</code> dashboard. If you were already in Mode 1, simply click <em>"Disconnect WhatsApp &amp; re-link for Element X"</em>.</li>
+      <li><strong>Quiet the WhatsApp app:</strong> Hide WhatsApp via Screen Time / App Lock (or keep it on an old spare phone on Wi-Fi).</li>
+    </ol>
+    <p class="muted" style="font-size:0.9rem; margin-bottom:0;">
+      <strong>Important (WhatsApp's 14-day rule):</strong> WhatsApp unlinks linked devices if the real WhatsApp app stays completely offline for more than 14 days. An App Lock (e.g. 1 min/day Screen Time) or a spare phone on Wi-Fi keeps the link permanently stable.
+    </p>
+  </div>
+
+  <div class="card card-orange">
+    <h2 style="margin-top:0;">🤔 Which mode fits best?</h2>
+    <p class="muted">
+      <strong>Mode 2 (Element X)</strong> is ideal for younger kids (approx. <strong>8–12 years</strong>) getting their first smartphone:
+      your child stays connected to their class group while getting a calm, ad-free messenger without Channels, Status videos, or stranger calls.
+    </p>
+    <p class="muted">
+      <strong>Mode 1 (Keep WhatsApp)</strong> fits older kids (approx. <strong>12–16 years</strong>) who need WhatsApp calls or polls — AI child safety and email alerts run just as reliably in the background.
+    </p>
+    <p class="muted" style="font-size:0.9rem; margin-bottom:0;">
+      💡 <strong>By the way:</strong> Besides Element X, other Matrix clients also work on <code>{{ domain }}</code> (e.g. Element Web at <a href="https://chat.eywa.chat" target="_blank" rel="noopener">chat.eywa.chat</a> or FluffyChat).
+    </p>
+  </div>
+</div>
+{% else %}
 <section style="text-align:center; max-width: 820px; margin: 1rem auto 2.5rem;">
   <div class="tag" style="background: var(--orange);">MODUS 2 · VOLL-SCHUTZ IM DETAIL</div>
   <br>
@@ -124,4 +250,5 @@
     </p>
   </div>
 </div>
+{% endif %}
 {% endblock %}

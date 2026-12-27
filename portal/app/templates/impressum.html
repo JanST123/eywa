@@ -1,7 +1,47 @@
 {% extends "base.html" %}
-{% block title %}Impressum — eywa.chat{% endblock %}
+{% set is_en = (lang == 'en') %}
+{% block title %}{% if is_en %}Legal Notice — eywa.chat{% else %}Impressum — eywa.chat{% endif %}{% endblock %}
 {% block content %}
 <div class="card">
+{% if is_en %}
+  <h1 style="margin-top:0;">Legal Notice (Impressum)</h1>
+
+  <h3>Information pursuant to § 5 DDG (German Digital Services Act)</h3>
+  <p>
+    Jan Stuhlmann<br>
+    c/o IP-Management #7705<br>
+    Ludwig-Erhard-Str. 18<br>
+    20459 Hamburg, Germany
+  </p>
+
+  <h3>Contact</h3>
+  <p>
+    Email: <a href="mailto:ey@eywa.chat">ey@eywa.chat</a>
+  </p>
+
+  <h3>Project &amp; Source Code</h3>
+  <p class="muted">
+    <strong>eywa.chat</strong> is a private, non-commercial open-source project.<br>
+    Source code: <a href="https://github.com/JanST123/eywa" target="_blank" rel="noopener">github.com/JanST123/eywa</a> (MIT License)
+  </p>
+
+  <h3>Open-Source Projects &amp; Credits</h3>
+  <p class="muted">Eywa is built on great free software — heartfelt thanks to all maintainers:</p>
+  <ul class="muted">
+    <li><a href="https://github.com/element-hq/synapse" target="_blank" rel="noopener">Matrix Synapse</a> (AGPL-3.0) — Matrix homeserver</li>
+    <li><a href="https://github.com/mautrix/whatsapp" target="_blank" rel="noopener">mautrix-whatsapp</a> (AGPL-3.0) — Matrix-WhatsApp bridge</li>
+    <li><a href="https://element.io/" target="_blank" rel="noopener">Element X &amp; Element Web</a> (AGPL-3.0 / Apache-2.0) — Matrix app &amp; browser client (<code>chat.eywa.chat</code>)</li>
+    <li><a href="https://github.com/matrix-nio/matrix-nio" target="_blank" rel="noopener">matrix-nio</a> (ISC) &amp; <a href="https://github.com/matrix-org/vodozemac" target="_blank" rel="noopener">vodozemac</a> (Apache-2.0) — Matrix client &amp; E2EE library</li>
+    <li><a href="https://fastapi.tiangolo.com/" target="_blank" rel="noopener">FastAPI</a> (MIT) &amp; <a href="https://www.postgresql.org/" target="_blank" rel="noopener">PostgreSQL</a> — Web portal &amp; database</li>
+  </ul>
+
+  <h3>Fonts &amp; Licenses</h3>
+  <p class="muted">
+    This website uses the locally hosted font <strong>Average Sans</strong> (no connections are made to Google Fonts).<br>
+    Copyright &copy; 2012, Eduardo Tunni (<a href="http://www.tipo.net.ar" target="_blank" rel="noopener">tipo.net.ar</a>), licensed under the
+    <a href="/static/fonts/OFL-Average-Sans.txt" target="_blank" rel="noopener">SIL Open Font License, Version 1.1 (OFL-1.1)</a>.
+  </p>
+{% else %}
   <h1 style="margin-top:0;">Impressum</h1>
 
   <h3>Angaben gemäß § 5 DDG (vormals § 5 TMG)</h3>
@@ -39,5 +79,6 @@
     Copyright &copy; 2012, Eduardo Tunni (<a href="http://www.tipo.net.ar" target="_blank" rel="noopener">tipo.net.ar</a>), lizenziert unter der
     <a href="/static/fonts/OFL-Average-Sans.txt" target="_blank" rel="noopener">SIL Open Font License, Version 1.1 (OFL-1.1)</a>.
   </p>
+{% endif %}
 </div>
 {% endblock %}

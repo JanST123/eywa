@@ -1,33 +1,48 @@
 {% extends "base.html" %}
-{% block title %}Familien-Dashboard — eywa.chat{% endblock %}
+{% set is_en = (lang == 'en') %}
+{% set guard_lang = family.language or lang or 'de' %}
+{% block title %}{% if is_en %}Family Dashboard — eywa.chat{% else %}Familien-Dashboard — eywa.chat{% endif %}{% endblock %}
 {% block content %}
 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.1rem;">
   <div>
-    <h1 style="margin:0;">🛡️ Familien-Dashboard{% if active_child %}: {{ active_child.child_name }}{% endif %}</h1>
-    <p class="muted" style="margin:0.25rem 0 0;">Angemeldet als {{ family.email }}</p>
+    <h1 style="margin:0;">🛡️ {% if is_en %}Family Dashboard{% else %}Familien-Dashboard{% endif %}{% if active_child %}: {{ active_child.child_name }}{% endif %}</h1>
+    <p class="muted" style="margin:0.25rem 0 0;">{% if is_en %}Signed in as{% else %}Angemeldet als{% endif %} {{ family.email }}</p>
   </div>
-  <form method="post" action="/logout">
-    <button type="submit" class="btn btn-outline">Abmelden</button>
-  </form>
+  <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+    <form method="post" action="/account/language" style="display:flex; align-items:center; gap:0.4rem;">
+      <label for="guard-lang-select" style="margin:0; font-size:0.85rem; font-weight:700; white-space:nowrap;">
+        🌐 {% if is_en %}Guardian language:{% else %}Guard-Sprache:{% endif %}
+      </label>
+      <select id="guard-lang-select" name="language" onchange="this.form.submit()"
+              style="margin:0; width:auto; padding:0.4rem 0.65rem; font-size:0.86rem; font-weight:700;"
+              title="{% if is_en %}Language for AI alerts, emails and group summaries{% else %}Sprache für KI-Warnungen, E-Mails und Gruppen-Zusammenfassungen{% endif %}">
+        <option value="de" {% if guard_lang != 'en' %}selected{% endif %}>🇩🇪 Deutsch</option>
+        <option value="en" {% if guard_lang == 'en' %}selected{% endif %}>🇬🇧 English</option>
+      </select>
+    </form>
+    <form method="post" action="/logout">
+      <button type="submit" class="btn btn-outline">{% if is_en %}Log out{% else %}Abmelden{% endif %}</button>
+    </form>
+  </div>
 </div>
 
 <div class="card" style="padding:0.9rem 1.1rem; margin-bottom:1.35rem; background:#fff;">
   <div style="display:flex; align-items:center; flex-wrap:wrap; gap:0.6rem; justify-content:space-between;">
     <div style="display:flex; align-items:center; flex-wrap:wrap; gap:0.55rem;">
-      <strong style="margin-right:0.2rem;">👨‍👩‍👧‍👦 Deine Kinder:</strong>
+      <strong style="margin-right:0.2rem;">👨‍👩‍👧‍👦 {% if is_en %}Your children:{% else %}Deine Kinder:{% endif %}</strong>
       {% for c in children %}
         <a href="/dashboard?child={{ c.id }}"
            class="btn {% if active_child and c.id == active_child.id %}btn-primary{% else %}btn-outline{% endif %}"
            style="padding:0.42rem 0.9rem; font-size:0.92rem; text-decoration:none;">
           🧒 {{ c.child_name }} ({{ c.child_age }})
-          {% if c.whatsapp_connected %}<span title="WhatsApp verbunden" style="margin-left:0.25rem;">✅</span>{% endif %}
+          {% if c.whatsapp_connected %}<span title="{% if is_en %}WhatsApp connected{% else %}WhatsApp verbunden{% endif %}" style="margin-left:0.25rem;">✅</span>{% endif %}
         </a>
       {% endfor %}
     </div>
     {% if can_add_child %}
       <button type="button" class="btn btn-secondary" style="padding:0.42rem 0.9rem; font-size:0.92rem;"
               onclick="const f=document.getElementById('add-child-form'); f.style.display = f.style.display === 'none' ? 'block' : 'none';">
-        ➕ Weiteres Kind hinzufügen
+        ➕ {% if is_en %}Add another child{% else %}Weiteres Kind hinzufügen{% endif %}
       </button>
     {% endif %}
   </div>
@@ -37,17 +52,21 @@
           style="display:none; margin-top:1rem; padding-top:1rem; border-top:2px dashed var(--ink);">
       <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
         <div style="flex:2; min-width:180px;">
-          <label for="new-child-name" style="margin-bottom:0.25rem;">Vorname des Kindes</label>
-          <input id="new-child-name" name="child_name" type="text" required maxlength="40" placeholder="z. B. Max" style="margin-bottom:0;">
+          <label for="new-child-name" style="margin-bottom:0.25rem;">{% if is_en %}Child's first name{% else %}Vorname des Kindes{% endif %}</label>
+          <input id="new-child-name" name="child_name" type="text" required maxlength="40" placeholder="{% if is_en %}e.g. Max{% else %}z. B. Max{% endif %}" style="margin-bottom:0;">
         </div>
         <div style="flex:1; min-width:110px; max-width:140px;">
-          <label for="new-child-age" style="margin-bottom:0.25rem;">Alter</label>
+          <label for="new-child-age" style="margin-bottom:0.25rem;">{% if is_en %}Age{% else %}Alter{% endif %}</label>
           <input id="new-child-age" name="child_age" type="number" min="6" max="18" value="12" required style="margin-bottom:0;">
         </div>
-        <button type="submit" class="btn btn-primary">🧒 Kind anlegen</button>
+        <button type="submit" class="btn btn-primary">🧒 {% if is_en %}Create child{% else %}Kind anlegen{% endif %}</button>
       </div>
       <p class="muted" style="font-size:0.84rem; margin:0.55rem 0 0;">
-        Erstellt automatisch einen eigenen, isolierten Schutz-Account für dieses Kind (max. {{ max_children }} Kinder pro Familie).
+        {% if is_en %}
+          Automatically creates a dedicated, isolated protection account for this child (max. {{ max_children }} children per family).
+        {% else %}
+          Erstellt automatisch einen eigenen, isolierten Schutz-Account für dieses Kind (max. {{ max_children }} Kinder pro Familie).
+        {% endif %}
       </p>
     </form>
   {% endif %}
@@ -57,104 +76,141 @@
 <div class="alert alert-success">
   {% if onboarding_pws.reset_notice %}
     <strong>🔑 {{ onboarding_pws.reset_notice }}</strong><br>
-    Bitte notiere dir das neue Passwort unten (wird aus Sicherheitsgründen nach 30 Minuten wieder ausgeblendet). Bestehende Geräte bleiben angemeldet.
+    {% if is_en %}
+      Please note down the new password below (hidden automatically after 30 minutes for security). Existing devices remain signed in.
+    {% else %}
+      Bitte notiere dir das neue Passwort unten (wird aus Sicherheitsgründen nach 30 Minuten wieder ausgeblendet). Bestehende Geräte bleiben angemeldet.
+    {% endif %}
   {% else %}
-    <strong>🎉 Deine Matrix-Accounts auf <code>{{ domain }}</code> wurden erstellt!</strong><br>
-    Bitte notiere dir diese einmalig angezeigten Element-X-Zugangsdaten (werden nach 30 Minuten automatisch aus dieser Ansicht entfernt):
+    {% if is_en %}
+      <strong>🎉 Your Matrix accounts on <code>{{ domain }}</code> have been created!</strong><br>
+      Please note down these one-time Element X credentials (automatically removed from this view after 30 minutes):
+    {% else %}
+      <strong>🎉 Deine Matrix-Accounts auf <code>{{ domain }}</code> wurden erstellt!</strong><br>
+      Bitte notiere dir diese einmalig angezeigten Element-X-Zugangsdaten (werden nach 30 Minuten automatisch aus dieser Ansicht entfernt):
+    {% endif %}
   {% endif %}
 </div>
 {% endif %}
 
 <div class="grid grid-2" style="margin-bottom:1.5rem;">
   <div class="card">
-    <h2 style="margin-top:0;">1. WhatsApp für {{ active_child.child_name }} verbinden</h2>
+    <h2 style="margin-top:0;">
+      {% if is_en %}1. Connect WhatsApp for {{ active_child.child_name }}{% else %}1. WhatsApp für {{ active_child.child_name }} verbinden{% endif %}
+    </h2>
     <p class="muted">
-      Öffne <strong>WhatsApp</strong> auf dem Handy von <strong>{{ active_child.child_name }}</strong> → <em>Verknüpfte Geräte → Gerät verknüpfen</em> und scanne diesen QR-Code.
-      <strong>Danach ist der KI-Schutz sofort aktiv</strong> — dein Kind kann WhatsApp ganz normal weiternutzen (Modus 1) oder auf Element X wechseln (Modus 2).
+      {% if is_en %}
+        Open <strong>WhatsApp</strong> on <strong>{{ active_child.child_name }}</strong>'s phone → <em>Linked Devices → Link a Device</em> and scan this QR code.
+        <strong>AI protection is active immediately afterwards</strong> — your child can keep using WhatsApp normally (Mode 1) or switch to Element X (Mode 2).
+      {% else %}
+        Öffne <strong>WhatsApp</strong> auf dem Handy von <strong>{{ active_child.child_name }}</strong> → <em>Verknüpfte Geräte → Gerät verknüpfen</em> und scanne diesen QR-Code.
+        <strong>Danach ist der KI-Schutz sofort aktiv</strong> — dein Kind kann WhatsApp ganz normal weiternutzen (Modus 1) oder auf Element X wechseln (Modus 2).
+      {% endif %}
     </p>
     <div id="qr-status" class="alert alert-info" style="display:none;"></div>
     <div id="qr-box" style="display:flex; justify-content:center; align-items:center; min-height:220px; background:#f8fafc; border-radius:12px; margin-bottom:1rem; padding:1rem;">
       {% if active_child.whatsapp_connected %}
         <div style="text-align:center;">
           <div style="font-size:2.5rem;">✅</div>
-          <strong>WhatsApp für {{ active_child.child_name }} ist bereits verbunden!</strong>
+          <strong>
+            {% if is_en %}WhatsApp for {{ active_child.child_name }} is already connected!{% else %}WhatsApp für {{ active_child.child_name }} ist bereits verbunden!{% endif %}
+          </strong>
         </div>
       {% else %}
-        <span class="muted">Klicke unten auf „QR-Code laden“</span>
+        <span class="muted">{% if is_en %}Click "Load QR Code" below{% else %}Klicke unten auf „QR-Code laden“{% endif %}</span>
       {% endif %}
     </div>
     <button id="qr-btn" type="button" class="btn btn-primary" style="width:100%;" onclick="startQrFlow()">
-      📷 WhatsApp QR-Code für {{ active_child.child_name }} laden
+      📷 {% if is_en %}Load WhatsApp QR Code for {{ active_child.child_name }}{% else %}WhatsApp QR-Code für {{ active_child.child_name }} laden{% endif %}
     </button>
     {% if active_child.whatsapp_connected %}
       <button id="reconnect-btn" type="button" class="btn btn-outline" style="width:100%; margin-top:0.55rem; font-size:0.88rem; padding:0.5rem 0.9rem;" onclick="reconnectWhatsApp()">
-        🔄 WhatsApp trennen &amp; für Element X neu koppeln
+        🔄 {% if is_en %}Disconnect WhatsApp &amp; re-link for Element X{% else %}WhatsApp trennen &amp; für Element X neu koppeln{% endif %}
       </button>
     {% endif %}
     <p class="muted" style="font-size:0.85rem; margin-top:0.75rem;">
-      💡 <strong>Tipp für Modus 2 (Element X):</strong> Melde {{ active_child.child_name }} am besten <strong>zuerst in Element X</strong> an (rechts) und scanne <strong>danach</strong> den WhatsApp-QR-Code — dann sind alle Chats sofort entschlüsselt. Falls du erst später zu Element X wechselst, nutze einfach „trennen &amp; neu koppeln“.
+      {% if is_en %}
+        💡 <strong>Tip for Mode 2 (Element X):</strong> Ideally sign {{ active_child.child_name }} into <strong>Element X first</strong> (on the right) and scan the WhatsApp QR code <strong>afterwards</strong> — all chats are decrypted immediately. If you switch to Element X later, simply use "Disconnect &amp; re-link".
+      {% else %}
+        💡 <strong>Tipp für Modus 2 (Element X):</strong> Melde {{ active_child.child_name }} am besten <strong>zuerst in Element X</strong> an (rechts) und scanne <strong>danach</strong> den WhatsApp-QR-Code — dann sind alle Chats sofort entschlüsselt. Falls du erst später zu Element X wechselst, nutze einfach „trennen &amp; neu koppeln“.
+      {% endif %}
     </p>
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0;">2. Optional: Element X Zugangsdaten</h2>
+    <h2 style="margin-top:0;">{% if is_en %}2. Optional: Element X Credentials{% else %}2. Optional: Element X Zugangsdaten{% endif %}</h2>
     <p class="muted">
-      Nur nötig, wenn <strong>{{ active_child.child_name }}</strong> <strong>Element X statt WhatsApp</strong> nutzen soll (Modus 2 — keine Kanäle/Anrufe) oder du zusätzlich Matrix-Push möchtest. Server: <code>{{ domain }}</code>
+      {% if is_en %}
+        Only needed if <strong>{{ active_child.child_name }}</strong> should use <strong>Element X instead of WhatsApp</strong> (Mode 2 — no Channels/calls) or if you want Matrix push notifications. Server: <code>{{ domain }}</code>
+      {% else %}
+        Nur nötig, wenn <strong>{{ active_child.child_name }}</strong> <strong>Element X statt WhatsApp</strong> nutzen soll (Modus 2 — keine Kanäle/Anrufe) oder du zusätzlich Matrix-Push möchtest. Server: <code>{{ domain }}</code>
+      {% endif %}
     </p>
     <div style="background:#f8fafc; padding:0.9rem; border-radius:10px; margin-bottom:0.85rem; border:1.5px solid var(--ink);">
-      <strong>🧒 Kinder-Account ({{ active_child.child_name }} — für Modus 2):</strong><br>
+      <strong>🧒 {% if is_en %}Child Account ({{ active_child.child_name }} — for Mode 2){% else %}Kinder-Account ({{ active_child.child_name }} — für Modus 2){% endif %}:</strong><br>
       Server: <code>{{ domain }}</code><br>
-      Benutzername: <code>{{ active_child.child_user_id.lstrip('@').split(':')[0] }}</code><br>
-      {% if active_child_pw %}Passwort: <code>{{ active_child_pw }}</code><br>{% endif %}
-      <form method="post" action="/account/reset-matrix-password" style="margin-top:0.65rem;" onsubmit="return confirm('Neues Passwort für {{ active_child.child_name }}s Account generieren?');">
+      {% if is_en %}Username{% else %}Benutzername{% endif %}: <code>{{ active_child.child_user_id.lstrip('@').split(':')[0] }}</code><br>
+      {% if active_child_pw %}{% if is_en %}Password{% else %}Passwort{% endif %}: <code>{{ active_child_pw }}</code><br>{% endif %}
+      <form method="post" action="/account/reset-matrix-password" style="margin-top:0.65rem;" onsubmit="return confirm('{% if is_en %}Generate a new password for {{ active_child.child_name }}\'s account?{% else %}Neues Passwort für {{ active_child.child_name }}s Account generieren?{% endif %}');">
         <input type="hidden" name="target" value="child">
         <input type="hidden" name="child_id" value="{{ active_child.id }}">
         <button type="submit" class="btn btn-outline" style="width:100%; font-size:0.88rem; padding:0.5rem 0.9rem;">
-          🔑 Neues Passwort für {{ active_child.child_name }} generieren
+          🔑 {% if is_en %}Generate new password for {{ active_child.child_name }}{% else %}Neues Passwort für {{ active_child.child_name }} generieren{% endif %}
         </button>
       </form>
       {% if children|length > 1 %}
-        <form method="post" action="/children/{{ active_child.id }}/delete" style="margin-top:0.5rem;" onsubmit="return confirm('{{ active_child.child_name }} wirklich aus diesem Familienkonto entfernen und die WhatsApp-Verbindung trennen?');">
+        <form method="post" action="/children/{{ active_child.id }}/delete" style="margin-top:0.5rem;" onsubmit="return confirm('{% if is_en %}Really remove {{ active_child.child_name }} from this family account and disconnect WhatsApp?{% else %}{{ active_child.child_name }} wirklich aus diesem Familienkonto entfernen und die WhatsApp-Verbindung trennen?{% endif %}');">
           <button type="submit" class="btn btn-outline" style="width:100%; font-size:0.82rem; padding:0.4rem 0.8rem; color:var(--danger); border-color:#fecaca;">
-            🗑️ {{ active_child.child_name }} entfernen
+            🗑️ {% if is_en %}Remove {{ active_child.child_name }}{% else %}{{ active_child.child_name }} entfernen{% endif %}
           </button>
         </form>
       {% endif %}
     </div>
     <div style="background:#f8fafc; padding:0.9rem; border-radius:10px; border:1.5px solid var(--ink);">
-      <strong>👨‍👩‍👧 Optionaler Eltern-Chat-Account (für alle Kinder):</strong><br>
+      <strong>👨‍👩‍👧 {% if is_en %}Optional Parent Chat Account (all children){% else %}Optionaler Eltern-Chat-Account (für alle Kinder){% endif %}:</strong><br>
       Server: <code>{{ domain }}</code><br>
-      Benutzername: <code>{{ family.parent_user_id.lstrip('@').split(':')[0] }}</code><br>
-      {% if onboarding_pws and onboarding_pws.parent_pw %}Passwort: <code>{{ onboarding_pws.parent_pw }}</code><br>{% endif %}
+      {% if is_en %}Username{% else %}Benutzername{% endif %}: <code>{{ family.parent_user_id.lstrip('@').split(':')[0] }}</code><br>
+      {% if onboarding_pws and onboarding_pws.parent_pw %}{% if is_en %}Password{% else %}Passwort{% endif %}: <code>{{ onboarding_pws.parent_pw }}</code><br>{% endif %}
       <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.75rem;">
         <a href="https://chat.eywa.chat" target="_blank" rel="noopener" class="btn btn-secondary" style="width:100%;">
-          💬 Direkt im Browser öffnen (chat.eywa.chat)
+          💬 {% if is_en %}Open directly in browser (chat.eywa.chat){% else %}Direkt im Browser öffnen (chat.eywa.chat){% endif %}
         </a>
-        <form method="post" action="/account/reset-matrix-password" onsubmit="return confirm('Neues Passwort für deinen Eltern-Account generieren?');">
+        <form method="post" action="/account/reset-matrix-password" onsubmit="return confirm('{% if is_en %}Generate a new password for your parent account?{% else %}Neues Passwort für deinen Eltern-Account generieren?{% endif %}');">
           <input type="hidden" name="target" value="parent">
           <input type="hidden" name="child_id" value="{{ active_child.id }}">
           <button type="submit" class="btn btn-outline" style="width:100%; font-size:0.88rem; padding:0.5rem 0.9rem;">
-            🔑 Neues Eltern-Passwort generieren
+            🔑 {% if is_en %}Generate new parent password{% else %}Neues Eltern-Passwort generieren{% endif %}
           </button>
         </form>
         <div class="muted" style="font-size:0.82rem;">
-          ⚠️ <strong>Hinweis:</strong> Warnungen kommen ohnehin per <strong>E-Mail</strong>. Im Browser (Element Web) gibt es keine Handy-Push-Meldungen, wenn der Tab zu ist.
+          {% if is_en %}
+            ⚠️ <strong>Note:</strong> Alerts are always sent by <strong>email</strong> anyway. The browser client (Element Web) does not send phone push notifications when the tab is closed.
+          {% else %}
+            ⚠️ <strong>Hinweis:</strong> Warnungen kommen ohnehin per <strong>E-Mail</strong>. Im Browser (Element Web) gibt es keine Handy-Push-Meldungen, wenn der Tab zu ist.
+          {% endif %}
         </div>
       </div>
     </div>
     <p class="muted" style="font-size:0.86rem; margin-top:0.85rem;">
-      Empfohlener Client: <a href="https://apps.apple.com/app/element-x-secure-chat-call/id1631335820" target="_blank" rel="noopener">Element X (iOS)</a> ·
+      {% if is_en %}Recommended client:{% else %}Empfohlener Client:{% endif %} <a href="https://apps.apple.com/app/element-x-secure-chat-call/id1631335820" target="_blank" rel="noopener">Element X (iOS)</a> ·
       <a href="https://play.google.com/store/apps/details?id=io.element.android.x" target="_blank" rel="noopener">Element X (Android)</a> ·
-      <a href="/element-x">Funktionsvergleich Element X vs. WhatsApp</a>
+      <a href="/element-x">{% if is_en %}Feature comparison Element X vs. WhatsApp{% else %}Funktionsvergleich Element X vs. WhatsApp{% endif %}</a>
     </p>
   </div>
 </div>
 
 <div class="card" style="margin-bottom:1.5rem;">
-  <h2 style="margin-top:0;">3. Bekannte Chats von {{ active_child.child_name }} &amp; Vertrauenswürdige Kontakte</h2>
+  <h2 style="margin-top:0;">
+    {% if is_en %}3. {{ active_child.child_name }}'s Known Chats &amp; Trusted Contacts{% else %}3. Bekannte Chats von {{ active_child.child_name }} &amp; Vertrauenswürdige Kontakte{% endif %}
+  </h2>
   <p class="muted" style="margin-top:0;">
-    Hier siehst du alle erkannten WhatsApp-Kontakte &amp; Gruppen von <strong>{{ active_child.child_name }}</strong> (ohne Nachrichteninhalte).
-    Markiere vertraute Familienmitglieder (z. B. Mama, Papa, Oma) als <strong>vertrauenswürdig</strong>, damit keine unnötigen Warnungen ausgelöst werden — oder rufe bei Gruppen eine <strong>anonymisierte Themen-Zusammenfassung</strong> ab.
+    {% if is_en %}
+      Here you can see all detected WhatsApp contacts &amp; groups of <strong>{{ active_child.child_name }}</strong> (without message contents).
+      Mark trusted family members (e.g. Mom, Dad, Grandma) as <strong>Trusted</strong> to avoid unnecessary alerts — or request an <strong>anonymized topic summary</strong> for groups.
+    {% else %}
+      Hier siehst du alle erkannten WhatsApp-Kontakte &amp; Gruppen von <strong>{{ active_child.child_name }}</strong> (ohne Nachrichteninhalte).
+      Markiere vertraute Familienmitglieder (z. B. Mama, Papa, Oma) als <strong>vertrauenswürdig</strong>, damit keine unnötigen Warnungen ausgelöst werden — oder rufe bei Gruppen eine <strong>anonymisierte Themen-Zusammenfassung</strong> ab.
+    {% endif %}
   </p>
 
   {% if rooms %}
@@ -165,21 +221,21 @@
             <div>
               <strong>{% if r.is_group_chat %}👥{% else %}💬{% endif %} {{ r.display_name }}</strong>
               <span class="muted" style="font-size:0.86rem; margin-left:0.4rem;">
-                ({{ r.bridge_network }} {% if r.is_group_chat %}Gruppe{% else %}Direktchat{% endif %})
+                ({{ r.bridge_network }} {% if r.is_group_chat %}{% if is_en %}Group{% else %}Gruppe{% endif %}{% else %}{% if is_en %}Direct chat{% else %}Direktchat{% endif %}{% endif %})
               </span>
             </div>
             <div style="display:flex; gap:0.85rem; align-items:center; flex-wrap:wrap;">
               {% if r.is_group_chat %}
                 <button type="button" class="btn btn-secondary" style="font-size:0.85rem; padding:0.42rem 0.8rem;"
                   data-room-id="{{ r.room_id }}" onclick="loadGroupSummary(this)">
-                  📊 Zusammenfassung
+                  📊 {% if is_en %}Summary{% else %}Zusammenfassung{% endif %}
                 </button>
               {% endif %}
-              <label class="trust-toggle {% if r.is_trusted %}is-trusted{% endif %}" title="Links = Vertrauenswürdig (keine KI-Warnungen), Rechts = Geschützt (KI-Schutz aktiv)">
-                <span class="trust-label-left">💚 Vertrauenswürdig</span>
+              <label class="trust-toggle {% if r.is_trusted %}is-trusted{% endif %}" title="{% if is_en %}Left = Trusted (no AI alerts), Right = Protected (AI protection active){% else %}Links = Vertrauenswürdig (keine KI-Warnungen), Rechts = Geschützt (KI-Schutz aktiv){% endif %}">
+                <span class="trust-label-left">💚 {% if is_en %}Trusted{% else %}Vertrauenswürdig{% endif %}</span>
                 <input type="checkbox" data-room-id="{{ r.room_id }}" {% if not r.is_trusted %}checked{% endif %} onchange="toggleRoomTrust(this)">
                 <span class="trust-track"></span>
-                <span class="trust-label-right">🛡️ Geschützt</span>
+                <span class="trust-label-right">🛡️ {% if is_en %}Protected{% else %}Geschützt{% endif %}</span>
               </label>
             </div>
           </div>
@@ -189,16 +245,25 @@
     </div>
   {% else %}
     <div class="alert alert-info" style="margin-bottom:0;">
-      ℹ️ Noch keine WhatsApp-Chats synchronisiert. Sobald WhatsApp oben per QR-Code verbunden ist, erscheinen hier automatisch alle erkannten Kontakte und Gruppen (Seite nach ~15 Sekunden kurz neu laden).
+      {% if is_en %}
+        ℹ️ No WhatsApp chats synced yet. As soon as WhatsApp is linked via QR code above, all detected contacts and groups will appear here automatically (refresh the page after ~15 seconds).
+      {% else %}
+        ℹ️ Noch keine WhatsApp-Chats synchronisiert. Sobald WhatsApp oben per QR-Code verbunden ist, erscheinen hier automatisch alle erkannten Kontakte und Gruppen (Seite nach ~15 Sekunden kurz neu laden).
+      {% endif %}
     </div>
   {% endif %}
 </div>
 
 <div class="card card-orange" style="margin-bottom:1.5rem;">
-  <h2 style="margin-top:0;">4. Andere Eltern zu eywa! einladen</h2>
+  <h2 style="margin-top:0;">{% if is_en %}4. Invite other parents to eywa!{% else %}4. Andere Eltern zu eywa! einladen{% endif %}</h2>
   <p class="muted" style="margin-top:0;">
-    Gefällt dir <strong>eywa!</strong>? Du kannst bis zu <strong>{{ max_invites }} befreundete Familien</strong> zur kostenlosen Beta einladen
-    (noch <strong id="invites-remaining">{{ invites_remaining }}</strong> Einladungen frei). Jeder Code gilt für eine Registrierung.
+    {% if is_en %}
+      Like <strong>eywa!</strong>? You can invite up to <strong>{{ max_invites }} befriended families</strong> to the free Beta
+      (<strong id="invites-remaining">{{ invites_remaining }}</strong> invites remaining). Each code works for one signup.
+    {% else %}
+      Gefällt dir <strong>eywa!</strong>? Du kannst bis zu <strong>{{ max_invites }} befreundete Familien</strong> zur kostenlosen Beta einladen
+      (noch <strong id="invites-remaining">{{ invites_remaining }}</strong> Einladungen frei). Jeder Code gilt für eine Registrierung.
+    {% endif %}
   </p>
 
   <div id="invite-feedback" class="alert alert-info" style="display:none;"></div>
@@ -206,11 +271,11 @@
   {% if invites_remaining > 0 %}
     <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:flex-end; margin-bottom:1rem;">
       <div style="flex:1; min-width:220px;">
-        <label for="invite-email" style="margin-bottom:0.25rem;">Optional: Direkt per E-Mail senden</label>
-        <input id="invite-email" type="email" placeholder="freunde@beispiel.de (oder leer lassen zum Kopieren)" style="margin-bottom:0;">
+        <label for="invite-email" style="margin-bottom:0.25rem;">{% if is_en %}Optional: Send directly by email{% else %}Optional: Direkt per E-Mail senden{% endif %}</label>
+        <input id="invite-email" type="email" placeholder="{% if is_en %}friends@example.com (or leave empty to copy){% else %}freunde@beispiel.de (oder leer lassen zum Kopieren){% endif %}" style="margin-bottom:0;">
       </div>
       <button id="create-invite-btn" type="button" class="btn btn-primary" onclick="createInviteCode()">
-        🎟️ Invite-Code erstellen
+        🎟️ {% if is_en %}Create invite code{% else %}Invite-Code erstellen{% endif %}
       </button>
     </div>
   {% endif %}
@@ -221,9 +286,9 @@
         <div>
           <code>{{ inv.code }}</code>
           {% if inv.used_by_family_id %}
-            <span style="margin-left:0.5rem; font-size:0.85rem; color:#065f46; font-weight:700;">✅ Eingelöst</span>
+            <span style="margin-left:0.5rem; font-size:0.85rem; color:#065f46; font-weight:700;">✅ {% if is_en %}Redeemed{% else %}Eingelöst{% endif %}</span>
           {% else %}
-            <span style="margin-left:0.5rem; font-size:0.85rem; color:var(--orange-dark); font-weight:700;">🟢 Offen</span>
+            <span style="margin-left:0.5rem; font-size:0.85rem; color:var(--orange-dark); font-weight:700;">🟢 {% if is_en %}Open{% else %}Offen{% endif %}</span>
           {% endif %}
           {% if inv.recipient_email %}
             <span class="muted" style="font-size:0.84rem; margin-left:0.4rem;">({{ inv.recipient_email }})</span>
@@ -232,7 +297,7 @@
         {% if not inv.used_by_family_id %}
           <button type="button" class="btn btn-outline" style="font-size:0.82rem; padding:0.35rem 0.7rem;"
             onclick="copyInviteLink('https://{{ domain }}/register?code={{ inv.code }}', this)">
-            📋 Einladungs-Link kopieren
+            📋 {% if is_en %}Copy invite link{% else %}Einladungs-Link kopieren{% endif %}
           </button>
         {% endif %}
       </div>
@@ -241,27 +306,99 @@
 </div>
 
 <div class="card" style="border-color:#fecaca;">
-  <h3 style="margin-top:0; color:var(--danger);">Gesamtes Familienkonto &amp; Daten löschen</h3>
+  <h3 style="margin-top:0; color:var(--danger);">{% if is_en %}Delete entire family account &amp; data{% else %}Gesamtes Familienkonto &amp; Daten löschen{% endif %}</h3>
   <p class="muted">
-    Beendet den Schutz-Dienst für alle Kinder in diesem Konto, trennt alle WhatsApp-Verbindungen und löscht dein Familien-Konto unwiderruflich aus unserer Datenbank.
+    {% if is_en %}
+      Stops the protection service for all children in this account, disconnects all WhatsApp links, and permanently deletes your family account from our database.
+    {% else %}
+      Beendet den Schutz-Dienst für alle Kinder in diesem Konto, trennt alle WhatsApp-Verbindungen und löscht dein Familien-Konto unwiderruflich aus unserer Datenbank.
+    {% endif %}
   </p>
-  <form method="post" action="/account/delete" onsubmit="return confirm('Möchtest du das gesamte Familienkonto inkl. aller Kinder und WhatsApp-Verknüpfungen wirklich dauerhaft löschen?');">
-    <button type="submit" class="btn btn-danger">🗑️ Familienkonto &amp; alle Verbindungen löschen</button>
+  <form method="post" action="/account/delete" onsubmit="return confirm('{% if is_en %}Do you really want to permanently delete the entire family account including all children and WhatsApp connections?{% else %}Möchtest du das gesamte Familienkonto inkl. aller Kinder und WhatsApp-Verknüpfungen wirklich dauerhaft löschen?{% endif %}');">
+    <button type="submit" class="btn btn-danger">🗑️ {% if is_en %}Delete family account &amp; all links{% else %}Familienkonto &amp; alle Verbindungen löschen{% endif %}</button>
   </form>
 </div>
 
 <script>
 const ACTIVE_CHILD_ID = {{ (active_child.id if active_child else '') | tojson }};
+const IS_EN = {{ is_en | tojson }};
+const T = IS_EN ? {
+  copied: "✅ Link copied!",
+  copyPrompt: "Copy invite link:",
+  creatingEmail: "Creating invite code and sending email...",
+  creatingCode: "Creating invite code...",
+  createErr: "Could not create invite code.",
+  openBadge: "🟢 Open",
+  copyBtn: "📋 Copy invite link",
+  sentMsg: (c, e) => `✅ Invite code ${c} created and emailed to ${e}!`,
+  createdMsg: (c) => `✅ New invite code ${c} created! Click "Copy invite link" to share.`,
+  trustErr: "Could not save status.",
+  summaryLoading: "⏳ Creating anonymized AI summary...",
+  summaryNone: "No summary available.",
+  safetyNote: "Safety note:",
+  summaryTitle: "📊 Anonymized Summary",
+  messages: "messages",
+  mood: "Mood:",
+  summaryErr: "❌ Error loading summary.",
+  qrPausedStatus: "⏸️ QR code paused — click the button again to load a fresh QR code.",
+  qrPausedBox: "<div style='text-align:center;' class='muted'><div style='font-size:2rem; margin-bottom:0.35rem;'>⏸️</div><strong>QR code paused</strong><br><small>For security reasons, WhatsApp QR codes expire after a short time.</small></div>",
+  qrReloadBtn: "🔄 Load new QR code",
+  reconnectConfirm: "Disconnect the existing WhatsApp link and load a fresh QR code to re-link?\n\nTip: Sign your child into Element X first so synced chats are immediately readable.",
+  disconnecting: "Disconnecting old WhatsApp session...",
+  disconnectErr: "Could not disconnect session.",
+  errorPrefix: "Error: ",
+  qrConnecting: "Connecting to WhatsApp bridge and generating QR code...",
+  qrLoading: "Loading QR code...",
+  qrLoadErr: "Could not load QR code.",
+  qrScanNow: "Scan the QR code now with WhatsApp (Linked Devices)...",
+  qrSuccess: "✅ WhatsApp linked successfully! Protection is now active.",
+  qrConnected: "Connected!",
+  qrBtnDefault: "📷 Load WhatsApp QR Code",
+  qrRefreshed: "QR code refreshed — please scan with WhatsApp now...",
+} : {
+  copied: "✅ Link kopiert!",
+  copyPrompt: "Einladungs-Link kopieren:",
+  creatingEmail: "Erstelle Invite-Code und sende Einladungs-E-Mail...",
+  creatingCode: "Erstelle Invite-Code...",
+  createErr: "Invite-Code konnte nicht erstellt werden.",
+  openBadge: "🟢 Offen",
+  copyBtn: "📋 Einladungs-Link kopieren",
+  sentMsg: (c, e) => `✅ Invite-Code ${c} wurde erstellt und per E-Mail an ${e} gesendet!`,
+  createdMsg: (c) => `✅ Neuer Invite-Code ${c} erstellt! Klicke auf „Einladungs-Link kopieren“ zum Teilen.`,
+  trustErr: "Konnte Status nicht speichern.",
+  summaryLoading: "⏳ Erstelle anonymisierte KI-Zusammenfassung...",
+  summaryNone: "Keine Zusammenfassung verfügbar.",
+  safetyNote: "Sicherheitshinweis:",
+  summaryTitle: "📊 Anonymisierte Zusammenfassung",
+  messages: "Nachrichten",
+  mood: "Stimmung:",
+  summaryErr: "❌ Fehler beim Laden der Zusammenfassung.",
+  qrPausedStatus: "⏸️ QR-Code pausiert — klicke einfach erneut auf den Button, um einen frischen QR-Code zu laden.",
+  qrPausedBox: "<div style='text-align:center;' class='muted'><div style='font-size:2rem; margin-bottom:0.35rem;'>⏸️</div><strong>QR-Code pausiert</strong><br><small>Aus Sicherheitsgründen laufen WhatsApp-QR-Codes nach kurzer Zeit ab.</small></div>",
+  qrReloadBtn: "🔄 Neuen QR-Code laden",
+  reconnectConfirm: "Bestehende WhatsApp-Verbindung trennen und direkt einen neuen QR-Code zum Neuverknüpfen laden?\n\nTipp: Melde dein Kind vorher in Element X an, damit neue & synchronisierte Chats direkt lesbar sind.",
+  disconnecting: "Trenne alte WhatsApp-Verbindung...",
+  disconnectErr: "Verbindung konnte nicht getrennt werden.",
+  errorPrefix: "Fehler: ",
+  qrConnecting: "Verbinde mit WhatsApp-Bridge und erzeuge QR-Code...",
+  qrLoading: "Lade QR-Code...",
+  qrLoadErr: "QR-Code konnte nicht geladen werden.",
+  qrScanNow: "Scanne den QR-Code jetzt mit WhatsApp (Verknüpfte Geräte)...",
+  qrSuccess: "✅ WhatsApp erfolgreich verknüpft! Der Schutz ist jetzt aktiv.",
+  qrConnected: "Verbunden!",
+  qrBtnDefault: "📷 WhatsApp QR-Code laden",
+  qrRefreshed: "QR-Code aktualisiert — bitte jetzt mit WhatsApp scannen...",
+};
 let qrActive = false;
 
 async function copyInviteLink(url, btn) {
   try {
     await navigator.clipboard.writeText(url);
     const oldText = btn.textContent;
-    btn.textContent = "✅ Link kopiert!";
+    btn.textContent = T.copied;
     setTimeout(() => { btn.textContent = oldText; }, 2000);
   } catch {
-    prompt("Einladungs-Link kopieren:", url);
+    prompt(T.copyPrompt, url);
   }
 }
 
@@ -276,7 +413,7 @@ async function createInviteCode() {
   btn.disabled = true;
   fb.style.display = "block";
   fb.className = "alert alert-info";
-  fb.textContent = recipientEmail ? "Erstelle Invite-Code und sende Einladungs-E-Mail..." : "Erstelle Invite-Code...";
+  fb.textContent = recipientEmail ? T.creatingEmail : T.creatingCode;
 
   try {
     const res = await fetch("/api/invites/create", {
@@ -286,7 +423,7 @@ async function createInviteCode() {
     });
     const data = await safeParseJson(res);
     if (!data.ok) {
-      throw new Error(data.error || "Invite-Code konnte nicht erstellt werden.");
+      throw new Error(data.error || T.createErr);
     }
     if (remEl) remEl.textContent = data.invites_remaining;
     if (emailInput) emailInput.value = "";
@@ -295,20 +432,20 @@ async function createInviteCode() {
     row.style.cssText = "display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; background:#fff; border:2px solid var(--ink); border-radius:10px; padding:0.65rem 0.9rem;";
     const emailTag = data.recipient_email ? `<span class="muted" style="font-size:0.84rem; margin-left:0.4rem;">(${data.recipient_email})</span>` : "";
     row.innerHTML = `
-      <div><code>${data.code}</code><span style="margin-left:0.5rem; font-size:0.85rem; color:var(--orange-dark); font-weight:700;">🟢 Offen</span>${emailTag}</div>
-      <button type="button" class="btn btn-outline" style="font-size:0.82rem; padding:0.35rem 0.7rem;" onclick="copyInviteLink('${data.invite_url}', this)">📋 Einladungs-Link kopieren</button>
+      <div><code>${data.code}</code><span style="margin-left:0.5rem; font-size:0.85rem; color:var(--orange-dark); font-weight:700;">${T.openBadge}</span>${emailTag}</div>
+      <button type="button" class="btn btn-outline" style="font-size:0.82rem; padding:0.35rem 0.7rem;" onclick="copyInviteLink('${data.invite_url}', this)">${T.copyBtn}</button>
     `;
     list.prepend(row);
 
     if (data.email_sent) {
       fb.className = "alert alert-success";
-      fb.textContent = `✅ Invite-Code ${data.code} wurde erstellt und per E-Mail an ${data.recipient_email} gesendet!`;
+      fb.textContent = T.sentMsg(data.code, data.recipient_email);
     } else if (data.email_error) {
       fb.className = "alert alert-info";
       fb.textContent = `🎟️ ${data.code}: ${data.email_error}`;
     } else {
       fb.className = "alert alert-success";
-      fb.textContent = `✅ Neuer Invite-Code ${data.code} erstellt! Klicke auf „Einladungs-Link kopieren“ zum Teilen.`;
+      fb.textContent = T.createdMsg(data.code);
     }
     if (data.invites_remaining <= 0) {
       btn.style.display = "none";
@@ -323,7 +460,7 @@ async function createInviteCode() {
 
 async function toggleRoomTrust(checkbox) {
   const roomId = checkbox.dataset.roomId;
-  // checked (right) = Geschützt (is_trusted=false); unchecked (left) = Vertrauenswürdig (is_trusted=true)
+  // checked (right) = Protected (is_trusted=false); unchecked (left) = Trusted (is_trusted=true)
   const nextTrusted = !checkbox.checked;
   const label = checkbox.closest(".trust-toggle");
   const row = checkbox.closest(".room-row");
@@ -334,7 +471,7 @@ async function toggleRoomTrust(checkbox) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ child_id: ACTIVE_CHILD_ID, room_id: roomId, is_trusted: nextTrusted }),
     });
-    if (!res.ok) throw new Error("Konnte Status nicht speichern.");
+    if (!res.ok) throw new Error(T.trustErr);
     if (label) label.classList.toggle("is-trusted", nextTrusted);
     if (row) row.style.background = nextTrusted ? "#ecfdf5" : "#ffffff";
   } catch (err) {
@@ -353,7 +490,7 @@ async function loadGroupSummary(btn) {
 
   btn.disabled = true;
   box.style.display = "block";
-  box.innerHTML = "⏳ Erstelle anonymisierte KI-Zusammenfassung...";
+  box.innerHTML = T.summaryLoading;
   try {
     const res = await fetch("/api/rooms/summary", {
       method: "POST",
@@ -362,22 +499,22 @@ async function loadGroupSummary(btn) {
     });
     const data = await safeParseJson(res);
     if (!data.ok) {
-      box.innerHTML = "ℹ️ " + (data.error || "Keine Zusammenfassung verfügbar.");
+      box.innerHTML = "ℹ️ " + (data.error || T.summaryNone);
       return;
     }
     const topics = (data.main_topics_de || []).map(t => `<li>${t}</li>`).join("");
     const safety = data.any_safety_concerns && data.safety_note_de
-      ? `<div style="margin-top:0.6rem; padding:0.55rem; background:#ffe4e6; border-radius:8px;">⚠️ <strong>Sicherheitshinweis:</strong> ${data.safety_note_de}</div>`
+      ? `<div style="margin-top:0.6rem; padding:0.55rem; background:#ffe4e6; border-radius:8px;">⚠️ <strong>${T.safetyNote}</strong> ${data.safety_note_de}</div>`
       : "";
     box.innerHTML = `
-      <strong>📊 Anonymisierte Zusammenfassung</strong> <span class="muted">(${data.message_count} Nachrichten)</span>
+      <strong>${T.summaryTitle}</strong> <span class="muted">(${data.message_count} ${T.messages})</span>
       <ul style="margin:0.45rem 0 0.55rem 1.2rem; padding:0;">${topics}</ul>
-      <div><strong>Stimmung:</strong> ${data.overall_mood_de}</div>
+      <div><strong>${T.mood}</strong> ${data.overall_mood_de}</div>
       <div style="margin-top:0.4rem;">${data.summary_text_de}</div>
       ${safety}
     `;
   } catch (err) {
-    box.innerHTML = "❌ Fehler beim Laden der Zusammenfassung.";
+    box.innerHTML = T.summaryErr;
   } finally {
     btn.disabled = false;
   }
@@ -401,15 +538,15 @@ function showQrPaused() {
   const status = document.getElementById("qr-status");
   status.style.display = "block";
   status.className = "alert alert-info";
-  status.textContent = "⏸️ QR-Code pausiert — klicke einfach erneut auf den Button, um einen frischen QR-Code zu laden.";
-  box.innerHTML = "<div style='text-align:center;' class='muted'><div style='font-size:2rem; margin-bottom:0.35rem;'>⏸️</div><strong>QR-Code pausiert</strong><br><small>Aus Sicherheitsgründen laufen WhatsApp-QR-Codes nach kurzer Zeit ab.</small></div>";
-  btn.textContent = "🔄 Neuen QR-Code laden";
+  status.textContent = T.qrPausedStatus;
+  box.innerHTML = T.qrPausedBox;
+  btn.textContent = T.qrReloadBtn;
   btn.disabled = false;
   qrActive = false;
 }
 
 async function reconnectWhatsApp() {
-  if (!confirm("Bestehende WhatsApp-Verbindung trennen und direkt einen neuen QR-Code zum Neuverknüpfen laden?\n\nTipp: Melde dein Kind vorher in Element X an, damit neue & synchronisierte Chats direkt lesbar sind.")) {
+  if (!confirm(T.reconnectConfirm)) {
     return;
   }
   const reconBtn = document.getElementById("reconnect-btn");
@@ -417,18 +554,18 @@ async function reconnectWhatsApp() {
   if (reconBtn) reconBtn.disabled = true;
   status.style.display = "block";
   status.className = "alert alert-info";
-  status.textContent = "Trenne alte WhatsApp-Verbindung...";
+  status.textContent = T.disconnecting;
   try {
     const res = await fetch("/api/whatsapp/reconnect", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ child_id: ACTIVE_CHILD_ID }),
     });
-    if (!res.ok) throw new Error("Verbindung konnte nicht getrennt werden.");
+    if (!res.ok) throw new Error(T.disconnectErr);
     await startQrFlow();
   } catch (err) {
     status.className = "alert alert-error";
-    status.textContent = "Fehler: " + err.message;
+    status.textContent = T.errorPrefix + err.message;
   } finally {
     if (reconBtn) reconBtn.disabled = false;
   }
@@ -441,8 +578,8 @@ async function startQrFlow() {
   btn.disabled = true;
   status.style.display = "block";
   status.className = "alert alert-info";
-  status.textContent = "Verbinde mit WhatsApp-Bridge und erzeuge QR-Code...";
-  box.innerHTML = "<span class='muted'>Lade QR-Code...</span>";
+  status.textContent = T.qrConnecting;
+  box.innerHTML = `<span class='muted'>${T.qrLoading}</span>`;
   qrActive = true;
 
   try {
@@ -457,16 +594,16 @@ async function startQrFlow() {
       return;
     }
     if (!res.ok || data.error) {
-      throw new Error(data.error || "QR-Code konnte nicht geladen werden.");
+      throw new Error(data.error || T.qrLoadErr);
     }
     if (data.svg) {
       box.innerHTML = data.svg;
-      status.textContent = "Scanne den QR-Code jetzt mit WhatsApp (Verknüpfte Geräte)...";
+      status.textContent = T.qrScanNow;
     }
     await pollQrStep(data.login_id, data.step_id);
   } catch (err) {
     status.className = "alert alert-error";
-    status.textContent = "Fehler: " + err.message;
+    status.textContent = T.errorPrefix + err.message;
     btn.disabled = false;
     qrActive = false;
   }
@@ -486,9 +623,9 @@ async function pollQrStep(loginId, stepId) {
     const data = await safeParseJson(res);
     if (data.type === "complete") {
       status.className = "alert alert-success";
-      status.textContent = "✅ WhatsApp erfolgreich verknüpft! Alle Chats erscheinen jetzt in Element X.";
-      box.innerHTML = "<div style='text-align:center;'><div style='font-size:2.5rem;'>✅</div><strong>Verbunden!</strong></div>";
-      btn.textContent = "📷 WhatsApp QR-Code laden";
+      status.textContent = T.qrSuccess;
+      box.innerHTML = `<div style='text-align:center;'><div style='font-size:2.5rem;'>✅</div><strong>${T.qrConnected}</strong></div>`;
+      btn.textContent = T.qrBtnDefault;
       btn.disabled = false;
       qrActive = false;
       return;
@@ -496,7 +633,7 @@ async function pollQrStep(loginId, stepId) {
     if (data.type === "display_and_wait" && data.svg) {
       box.innerHTML = data.svg;
       stepId = data.step_id;
-      status.textContent = "QR-Code aktualisiert — bitte jetzt mit WhatsApp scannen...";
+      status.textContent = T.qrRefreshed;
       continue;
     }
     showQrPaused();

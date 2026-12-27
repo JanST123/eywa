@@ -1,45 +1,66 @@
 {% extends "base.html" %}
-{% block title %}Registrieren — eywa.chat{% endblock %}
+{% block title %}{% if lang == 'en' %}Sign Up — eywa.chat{% else %}Registrieren — eywa.chat{% endif %}{% endblock %}
 {% block content %}
 <div class="card" style="max-width: 540px; margin: 1rem auto;">
-  <h1 style="margin-top:0;">Familien-Konto erstellen</h1>
-  <p class="muted">Eywa ist aktuell in der geschlossenen Beta. Mit einem Invite-Code werden dein Eltern- und Kinder-Account automatisch eingerichtet.</p>
+  {% if lang == 'en' %}
+    <h1 style="margin-top:0;">Create Family Account</h1>
+    <p class="muted">Eywa is currently in closed beta. With an invite code, your parent and child accounts are created automatically.</p>
+  {% else %}
+    <h1 style="margin-top:0;">Familien-Konto erstellen</h1>
+    <p class="muted">Eywa ist aktuell in der geschlossenen Beta. Mit einem Invite-Code werden dein Eltern- und Kinder-Account automatisch eingerichtet.</p>
+  {% endif %}
 
   {% if error %}
     <div class="alert alert-error">{{ error }}</div>
   {% endif %}
 
   <form method="post" action="/register">
-    <label for="invite_code">Beta Invite-Code</label>
-    <input id="invite_code" name="invite_code" type="text" required value="{{ prefill_code or '' }}" placeholder="z. B. EYWA-BETA-2026">
+    <label for="invite_code">{% if lang == 'en' %}Beta Invite Code{% else %}Beta Invite-Code{% endif %}</label>
+    <input id="invite_code" name="invite_code" type="text" required value="{{ prefill_code or '' }}" placeholder="{% if lang == 'en' %}e.g. EYWA-XXXX-XXXX{% else %}z. B. EYWA-XXXX-XXXX{% endif %}">
 
-    <label for="email">Deine E-Mail-Adresse (Elternteil)</label>
-    <input id="email" name="email" type="email" required placeholder="eltern@beispiel.de">
+    <label for="email">{% if lang == 'en' %}Your Email Address (Parent){% else %}Deine E-Mail-Adresse (Elternteil){% endif %}</label>
+    <input id="email" name="email" type="email" required placeholder="{% if lang == 'en' %}parent@example.com{% else %}eltern@beispiel.de{% endif %}">
 
-    <label for="password">Portal-Passwort (mind. 8 Zeichen)</label>
+    <label for="password">{% if lang == 'en' %}Portal Password (min. 8 characters){% else %}Portal-Passwort (mind. 8 Zeichen){% endif %}</label>
     <input id="password" name="password" type="password" minlength="8" required>
 
-    <label for="child_name">Vorname des Kindes</label>
-    <input id="child_name" name="child_name" type="text" required placeholder="z. B. Anna">
+    <label for="child_name">{% if lang == 'en' %}Child's First Name{% else %}Vorname des Kindes{% endif %}</label>
+    <input id="child_name" name="child_name" type="text" required placeholder="{% if lang == 'en' %}e.g. Anna{% else %}z. B. Anna{% endif %}">
 
-    <label for="child_age">Alter des Kindes (hilft der KI bei altersgerechter Einschätzung)</label>
+    <label for="child_age">{% if lang == 'en' %}Child's Age (helps the AI calibrate age-appropriate safety checks){% else %}Alter des Kindes (hilft der KI bei altersgerechter Einschätzung){% endif %}</label>
     <input id="child_age" name="child_age" type="number" min="6" max="18" value="12" required>
+
+    <label for="language">{% if lang == 'en' %}Language for AI Alerts &amp; Emails{% else %}Sprache für KI-Warnungen &amp; E-Mails{% endif %}</label>
+    <select id="language" name="language" style="width:100%; padding:0.7rem 0.85rem; border:2px solid var(--ink); border-radius:10px; font-size:1rem; background:#fff; margin-bottom:1rem;">
+      <option value="de" {% if lang != 'en' %}selected{% endif %}>🇩🇪 Deutsch</option>
+      <option value="en" {% if lang == 'en' %}selected{% endif %}>🇬🇧 English</option>
+    </select>
 
     <label style="display:flex; gap:0.6rem; align-items:flex-start; font-weight:400; margin-bottom:0.85rem;">
       <input type="checkbox" name="consent_transparent" value="1" required style="margin-top:0.3rem;">
       <span class="muted">
-        Ich bestätige, dass ich erziehungsberechtigt bin, die <a href="/datenschutz" target="_blank">Datenschutzerklärung</a> sowie den <a href="/haftungsausschluss" target="_blank">Haftungsausschluss</a> gelesen habe und Eywa offen mit meinem Kind bespreche (keine heimliche Überwachung).
+        {% if lang == 'en' %}
+          I confirm that I am a legal guardian, have read the <a href="/datenschutz" target="_blank">Privacy Policy</a> and <a href="/haftungsausschluss" target="_blank">Disclaimer</a>, and discuss Eywa openly with my child (no secret surveillance).
+        {% else %}
+          Ich bestätige, dass ich erziehungsberechtigt bin, die <a href="/datenschutz" target="_blank">Datenschutzerklärung</a> sowie den <a href="/haftungsausschluss" target="_blank">Haftungsausschluss</a> gelesen habe und Eywa offen mit meinem Kind bespreche (keine heimliche Überwachung).
+        {% endif %}
       </span>
     </label>
 
     <label style="display:flex; gap:0.6rem; align-items:flex-start; font-weight:400; margin-bottom:1.25rem;">
       <input type="checkbox" name="feedback_opt_in" value="1" style="margin-top:0.3rem;">
       <span class="muted">
-        <em>(Optional)</em> Ja, ihr dürft mir gelegentlich eine kurze E-Mail für Beta-Feedback oder wichtige Updates zu Eywa senden. Meine Einwilligung kann ich jederzeit per E-Mail widerrufen.
+        {% if lang == 'en' %}
+          <em>(Optional)</em> Yes, you may occasionally send me a short email for beta feedback or important Eywa updates. I can revoke this consent at any time via email.
+        {% else %}
+          <em>(Optional)</em> Ja, ihr dürft mir gelegentlich eine kurze E-Mail für Beta-Feedback oder wichtige Updates zu Eywa senden. Meine Einwilligung kann ich jederzeit per E-Mail widerrufen.
+        {% endif %}
       </span>
     </label>
 
-    <button type="submit" class="btn btn-primary" style="width:100%;">Konto &amp; Matrix-Accounts anlegen</button>
+    <button type="submit" class="btn btn-primary" style="width:100%;">
+      {% if lang == 'en' %}Create Account &amp; Matrix Setup{% else %}Konto &amp; Matrix-Accounts anlegen{% endif %}
+    </button>
   </form>
 </div>
 {% endblock %}

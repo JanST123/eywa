@@ -83,6 +83,7 @@ class FamilyConfig(BaseModel):
     parent_user_ids: List[str]
     parent_email: str = ""
     parent_alert_room_id: str = ""
+    language: str = "de"
 
 
 class StorageConfig(BaseModel):

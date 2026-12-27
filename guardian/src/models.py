@@ -55,6 +55,23 @@ class RiskCategory(str, Enum):
         }
         return labels.get(self, self.value)
 
+    @property
+    def label_en(self) -> str:
+        labels = {
+            RiskCategory.BULLYING: "Cyberbullying / Exclusion / Harassment",
+            RiskCategory.GROOMING: "Cybergrooming / Suspicious Contact",
+            RiskCategory.SEXUAL_EXPLICIT: "Sexual or Explicit Content",
+            RiskCategory.SELF_HARM: "Self-Harm / Mental Health Crisis",
+            RiskCategory.VIOLENCE_EXTORTION: "Threats of Violence / Extortion / Coercion",
+            RiskCategory.HATE_SPEECH: "Hate Speech / Extremism",
+            RiskCategory.ILLEGAL_DRUGS: "Drugs / Illegal Substances or Crimes",
+            RiskCategory.OTHER_DANGER: "Other Child Safety Risk",
+        }
+        return labels.get(self, self.value)
+
+    def label(self, lang: str = "de") -> str:
+        return self.label_en if lang == "en" else self.label_de
+
 
 class EvidenceExcerpt(BaseModel):
     """A short excerpt from the analyzed chat window serving as evidence for parents."""

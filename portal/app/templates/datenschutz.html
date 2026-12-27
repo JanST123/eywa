@@ -1,7 +1,59 @@
 {% extends "base.html" %}
-{% block title %}Datenschutzerklärung — eywa.chat{% endblock %}
+{% set is_en = (lang == 'en') %}
+{% block title %}{% if is_en %}Privacy Policy — eywa.chat{% else %}Datenschutzerklärung — eywa.chat{% endif %}{% endblock %}
 {% block content %}
 <div class="card">
+{% if is_en %}
+  <h1 style="margin-top:0;">Privacy Policy (eywa.chat)</h1>
+  <p class="muted">Maximum honesty and plain language matter to us — especially when children's communication is involved.</p>
+
+  <h3>1. Data Controller</h3>
+  <p>
+    Responsible under GDPR:<br>
+    <strong>Jan Stuhlmann</strong>, c/o IP-Management #7705, Ludwig-Erhard-Str. 18, 20459 Hamburg, Germany<br>
+    Email: <a href="mailto:ey@eywa.chat">ey@eywa.chat</a>
+  </p>
+
+  <h3>2. What Data We Process — and Why</h3>
+  <ul>
+    <li><strong>Your Parent Account &amp; Safety Emails:</strong> Upon registration we store your email address, your securely hashed password, your preferred language, and your child's first name and age in order to provision your accounts, calibrate age-appropriate AI assessments, and send you <strong>safety alerts and new-contact notifications by email</strong> (legal basis: Art. 6(1)(b) &amp; (a) in conjunction with Art. 8 GDPR). Emails are sent transport-encrypted via our email provider <strong>OVH SAS (France, EU)</strong>; alert emails contain only anonymized excerpts (<code>Child</code>, <code>Participant_1</code>).</li>
+    <li><strong>Optional Feedback Emails:</strong> Only if you checked the optional consent box during signup will we occasionally use your email address for a short feedback survey or important Beta updates (legal basis: Art. 6(1)(a) GDPR). You can revoke this consent anytime by emailing <a href="mailto:ey@eywa.chat">ey@eywa.chat</a>.</li>
+    <li><strong>Strictly Necessary Cookies Only:</strong> We only set an encrypted login cookie (<code>eywa_session</code>) so you stay signed in, and a language preference cookie (<code>eywa_lang</code>) when you switch languages (§ 25(2) No. 2 TDDDG). There are <strong>no ads, no third-party ad trackers, and no Google Fonts requests</strong>.</li>
+    <li><strong>Privacy-Friendly Analytics (Matomo, cookie-free):</strong> To understand how well our website and guides work, we run self-hosted open-source <strong>Matomo</strong> on our own server (<code>piwik.jank8s.de</code>). Matomo runs completely <strong>without cookies</strong> (<code>disableCookies</code>), shares no data with third parties, and only evaluates aggregated page views (legal basis: legitimate interest, Art. 6(1)(f) GDPR). You can object at any time (Art. 21 GDPR), e.g. via your browser's "Do Not Track" setting.</li>
+    <li><strong>Cloudflare &amp; Hosting:</strong> For DDoS protection and fast encrypted connections, web traffic is routed through <strong>Cloudflare</strong> (USA, certified under the EU-US Data Privacy Framework; legal basis: Art. 6(1)(f) GDPR). Our own servers are located in Germany/EU.</li>
+  </ul>
+
+  <h3>3. Encryption &amp; What Is Stored on Our Server</h3>
+  <ul>
+    <li><strong>End-to-Bridge Encrypted Storage (E2BE):</strong> All WhatsApp bridge rooms on <code>eywa.chat</code> are encrypted with <strong>Megolm (AES-256)</strong> by default. Text messages in our database are stored <strong>exclusively encrypted</strong> on disk.</li>
+    <li><strong>No Key Retention &amp; Direct Media:</strong> Our WhatsApp bridge deletes used room keys immediately after delivery (<code>delete_keys</code>) and fetches media directly from WhatsApp on demand (<code>direct_media</code>). Any temporarily cached encrypted media is automatically purged after <strong>7 days</strong> at the latest.</li>
+    <li><strong>Ephemeral Processing in RAM:</strong> For technical reasons, the WhatsApp bridge (to translate between WhatsApp and Matrix) and the Eywa Guardian service (for AI safety checks) briefly decrypt new messages exclusively in volatile memory (RAM) without writing plaintext to disk.</li>
+    <li><strong>Strict Family Isolation:</strong> External Matrix federation and the user directory are disabled. Family A cannot search, see, or contact Family B.</li>
+  </ul>
+
+  <h3>4. AI Safety Analysis (Google Gemini API)</h3>
+  <ul>
+    <li>Messages are buffered by the Guardian service exclusively in volatile RAM.</li>
+    <li>Before every AI call, real names and phone numbers are locally replaced with neutral placeholders (<code>Child</code>, <code>Participant_1</code>, …).</li>
+    <li>Anonymized excerpts are analyzed via the <strong>Google Gemini API</strong> (Google Ireland Ltd. / Google LLC, EU-US Data Privacy Framework) with <code>store=False</code> explicitly set so no server-side retention occurs (legal basis: Art. 6(1)(a) &amp; (b) GDPR).</li>
+  </ul>
+
+  <h3>5. Retention &amp; Deletion</h3>
+  <p class="muted">
+    Your family account remains stored as long as you use Eywa. You can delete your account and WhatsApp connection immediately with <strong>one click in the dashboard</strong> (or by emailing <a href="mailto:ey@eywa.chat">ey@eywa.chat</a>).
+  </p>
+
+  <h3>6. Your Rights under GDPR</h3>
+  <p class="muted">
+    You have the right of <strong>access</strong> (Art. 15), <strong>rectification</strong> (Art. 16), <strong>erasure</strong> (Art. 17), <strong>restriction of processing</strong> (Art. 18), <strong>data portability</strong> (Art. 20), and the right to <strong>withdraw consent at any time</strong> (Art. 7(3) GDPR). Simply email <a href="mailto:ey@eywa.chat">ey@eywa.chat</a>. You also have the right to lodge a complaint with a supervisory authority (e.g. the Hamburg Commissioner for Data Protection and Freedom of Information, Art. 77 GDPR).
+  </p>
+
+  <h3>7. Self-Hosting for 100% Control</h3>
+  <p class="muted">
+    If you prefer not to route any data through our server, you can run the entire open-source stack on your own server:
+    <a href="https://github.com/JanST123/eywa" target="_blank" rel="noopener">github.com/JanST123/eywa</a>.
+  </p>
+{% else %}
   <h1 style="margin-top:0;">Datenschutzerklärung (eywa.chat)</h1>
   <p class="muted">Uns ist maximale Ehrlichkeit und einfache Sprache wichtig — gerade weil es um die Kommunikation von Kindern geht.</p>
 
@@ -14,9 +66,9 @@
 
   <h3>2. Welche Daten wir verarbeiten — und warum</h3>
   <ul>
-    <li><strong>Dein Eltern-Konto &amp; Schutz-E-Mails:</strong> Bei der Registrierung speichern wir deine E-Mail-Adresse, dein sicher gehashtes Passwort sowie Vornamen und Alter deines Kindes, um eure Konten anzulegen, die KI-Einschätzung altersgerecht einzustellen und dir <strong>Warnungen sowie Hinweise zu neuen Kontakten per E-Mail</strong> zuzustellen (Rechtsgrundlage: Art. 6 Abs. 1 lit. b &amp; lit. a i. V. m. Art. 8 DSGVO). Der E-Mail-Versand erfolgt transportverschlüsselt über unseren E-Mail-Anbieter <strong>OVH SAS (Frankreich, EU)</strong>; Warn-E-Mails enthalten ausschließlich anonymisierte Auszüge (<code>Kind</code>, <code>Teilnehmer_1</code>).</li>
+    <li><strong>Dein Eltern-Konto &amp; Schutz-E-Mails:</strong> Bei der Registrierung speichern wir deine E-Mail-Adresse, dein sicher gehashtes Passwort, deine gewählte Sprache sowie Vornamen und Alter deines Kindes, um eure Konten anzulegen, die KI-Einschätzung altersgerecht einzustellen und dir <strong>Warnungen sowie Hinweise zu neuen Kontakten per E-Mail</strong> zuzustellen (Rechtsgrundlage: Art. 6 Abs. 1 lit. b &amp; lit. a i. V. m. Art. 8 DSGVO). Der E-Mail-Versand erfolgt transportverschlüsselt über unseren E-Mail-Anbieter <strong>OVH SAS (Frankreich, EU)</strong>; Warn-E-Mails enthalten ausschließlich anonymisierte Auszüge (<code>Kind</code>, <code>Teilnehmer_1</code>).</li>
     <li><strong>Optionale Feedback-E-Mails:</strong> Nur wenn du bei der Registrierung die optionale Einwilligung angehakt hast, nutzen wir deine E-Mail-Adresse gelegentlich für eine kurze Feedback-Umfrage oder wichtige Beta-Updates (Rechtsgrundlage: Art. 6 Abs. 1 lit. a DSGVO). Du kannst diese Einwilligung jederzeit formlos per E-Mail an <a href="mailto:ey@eywa.chat">ey@eywa.chat</a> widerrufen.</li>
-    <li><strong>Nur technisch notwendige Cookies:</strong> Wir setzen ausschließlich verschlüsselte Login-Cookies (<code>eywa_session</code>) ein, damit du angemeldet bleibst (§ 25 Abs. 2 Nr. 2 TDDDG). Es gibt <strong>keine Werbung, keine Drittanbieter-Werbetracker und keine Google-Fonts-Anfragen</strong>.</li>
+    <li><strong>Nur technisch notwendige Cookies:</strong> Wir setzen ausschließlich verschlüsselte Login-Cookies (<code>eywa_session</code>) sowie bei Sprachwechsel ein Sprach-Cookie (<code>eywa_lang</code>) ein (§ 25 Abs. 2 Nr. 2 TDDDG). Es gibt <strong>keine Werbung, keine Drittanbieter-Werbetracker und keine Google-Fonts-Anfragen</strong>.</li>
     <li><strong>Datenschutzfreundliche Reichweitenmessung (Matomo, cookiefrei):</strong> Um zu verstehen, wie gut unsere Website und Anleitungen funktionieren, nutzen wir die selbst gehostete Open-Source-Statistiksoftware <strong>Matomo</strong> auf unserem eigenen Server (<code>piwik.jank8s.de</code>). Matomo läuft vollständig <strong>ohne Cookies</strong> (<code>disableCookies</code>), gibt keinerlei Daten an Dritte weiter und wertet Seitenaufrufe nur aggregiert aus (Rechtsgrundlage: berechtigtes Interesse gemäß Art. 6 Abs. 1 lit. f DSGVO). Du kannst dieser Verarbeitung jederzeit widersprechen (Art. 21 DSGVO), z. B. über die „Do Not Track“-Einstellung deines Browsers.</li>
     <li><strong>Cloudflare &amp; Hosting:</strong> Zum Schutz vor Angriffen und für schnelle, verschlüsselte Verbindungen läuft der Datenverkehr über <strong>Cloudflare</strong> (USA, zertifiziert nach dem EU-US Data Privacy Framework; Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO). Unsere eigenen Server stehen in Deutschland/EU.</li>
   </ul>
@@ -51,5 +103,6 @@
     Wenn du nicht möchtest, dass Daten über unseren Server laufen, kannst du den gesamten Open-Source-Stack selbst auf deinem eigenen Server betreiben:
     <a href="https://github.com/JanST123/eywa" target="_blank" rel="noopener">github.com/JanST123/eywa</a>.
   </p>
+{% endif %}
 </div>
 {% endblock %}

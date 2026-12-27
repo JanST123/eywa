@@ -1,7 +1,51 @@
 {% extends "base.html" %}
-{% block title %}Haftungsausschluss — eywa.chat{% endblock %}
+{% set is_en = (lang == 'en') %}
+{% block title %}{% if is_en %}Disclaimer — eywa.chat{% else %}Haftungsausschluss — eywa.chat{% endif %}{% endblock %}
 {% block content %}
 <div class="card">
+{% if is_en %}
+  <h1 style="margin-top:0;">Disclaimer &amp; Terms of Use</h1>
+  <p class="muted">
+    <strong>eywa.chat</strong> is a free, non-commercial open-source project in Beta. Please read these notes carefully before using the service.
+  </p>
+
+  <h3>1. Not a Substitute for Parental Supervision</h3>
+  <p>
+    Eywa is solely a supplementary technical aid to support parents. The service <strong>explicitly does not replace</strong> parental supervision, media guidance, or open conversation with your child. Full responsibility for the child's media use remains with the legal guardians.
+  </p>
+
+  <h3>2. No Warranty for AI Risk Detection</h3>
+  <p>
+    Automated content analysis is based on Artificial Intelligence (Google Gemini) and is inherently never error-free.
+  </p>
+  <ul>
+    <li><strong>No guarantee of detection:</strong> We expressly assume <strong>no warranty and no liability</strong> that problematic, harmful, or illegal content (e.g. cyberbullying, cybergrooming, sexual/explicit content, self-harm, threats of violence, or illegal activities) will be detected, completely captured, or reported in time.</li>
+    <li><strong>Technical limitations:</strong> Certain content (e.g. images, videos, stickers, voice messages, undecryptable events, or ambiguous slang/codes) cannot be analyzed or only to a limited extent. False positives can also occur.</li>
+    <li><strong>Alert cooldown:</strong> After an alert is sent, automatic follow-up alerts for the same chat are paused for 14 days by default unless checked manually.</li>
+  </ul>
+
+  <h3>3. Data Security, Data Loss &amp; Unauthorized Access</h3>
+  <p>
+    We employ modern technical safeguards (including TLS encryption, end-to-bridge encrypted storage on the server, and automatic key deletion on the bridge). Nevertheless, absolute security can never be guaranteed for internet-based services.
+  </p>
+  <p>
+    <strong>We assume no liability for damages resulting from unauthorized third-party access, security vulnerabilities, cyberattacks, data leaks, or data loss</strong>, except in cases of intent or gross negligence. Parents with maximum security requirements are explicitly encouraged to self-host the open-source code on their own hardware (<a href="/#selfhosting">Self-Hosting</a>).
+  </p>
+
+  <h3>4. Availability &amp; Third Parties (WhatsApp / Meta)</h3>
+  <ul>
+    <li>There is no entitlement to any specific availability, freedom from errors, or permanent continuation of this free service. Operation may be changed, restricted, or discontinued at any time.</li>
+    <li>WhatsApp connectivity is provided via an independent open-source bridge (<code>mautrix-whatsapp</code>). There is no affiliation with WhatsApp LLC or Meta Platforms. We assume no liability for malfunctions, changes to the WhatsApp interface, or any restrictions or bans of WhatsApp accounts by the respective provider.</li>
+  </ul>
+
+  <h3>5. Limitation of Liability &amp; External Links</h3>
+  <p>
+    For the free provision of this service, we are liable under statutory law exclusively in cases of <strong>intent and gross negligence</strong>. Statutory liability for injury to life, body, or health as well as mandatory statutory provisions remain unaffected. Any further liability — in particular for slight negligence, undetected risks, missed notifications, or indirect consequential damages — is excluded.
+  </p>
+  <p class="muted">
+    The respective operators are solely responsible for the content of external linked websites (e.g. app stores, GitHub, third-party clients).
+  </p>
+{% else %}
   <h1 style="margin-top:0;">Haftungsausschluss &amp; Nutzungshinweise</h1>
   <p class="muted">
     <strong>eywa.chat</strong> ist ein kostenloses, nicht-kommerzielles Open-Source-Projekt im Beta-Stadium. Bitte lies diese Hinweise sorgfältig, bevor du den Dienst nutzt.
@@ -43,5 +87,6 @@
   <p class="muted">
     Für Inhalte externer verlinkter Webseiten (z. B. App-Stores, GitHub, Drittanbieter-Clients) sind ausschließlich deren jeweilige Betreiber verantwortlich.
   </p>
+{% endif %}
 </div>
 {% endblock %}
