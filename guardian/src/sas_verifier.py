@@ -15,6 +15,7 @@ with Element X's Rust crypto stack.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -22,10 +23,13 @@ import hashlib
 import hmac
 import json
 import logging
+import secrets
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from nio import (
     AsyncClient,
+    KeyVerificationAccept,
     KeyVerificationCancel,
     KeyVerificationKey,
     KeyVerificationMac,
@@ -140,6 +144,9 @@ class SasSession:
     emojis: List[Tuple[str, str]] = field(default_factory=list)
     decimals: Tuple[int, ...] = field(default_factory=tuple)
 
+    we_initiated_request: bool = False
+    we_started: bool = False
+    their_commitment: str = ""
     we_confirmed: bool = False
     we_sent_mac: bool = False
     they_sent_valid_mac: bool = False
@@ -164,10 +171,85 @@ class SasVerificationManager:
     so Element X / Element Web can cross-sign the Child Safety Observer device.
     """
 
-    def __init__(self, client: AsyncClient, allowed_user_id: str) -> None:
+    def __init__(self, client: AsyncClient, allowed_user_id: str, auto_confirm: bool = True) -> None:
         self.client = client
         self.allowed_user_id = allowed_user_id
+        self.auto_confirm = auto_confirm
         self.sessions: Dict[str, SasSession] = {}
+
+    async def initiate_verification(self, target_device: str = "*") -> str:
+        """
+        Actively sends an m.key.verification.request to-device message to the child's
+        Element X / Element Web device(s) so a native verification prompt pops up there.
+        """
+        tx_id = f"eywa_verify_{secrets.token_hex(8)}"
+        session = SasSession(
+            transaction_id=tx_id,
+            other_user=self.allowed_user_id,
+            other_device=target_device,
+            we_initiated_request=True,
+        )
+        self.sessions[tx_id] = session
+
+        req_msg = ToDeviceMessage(
+            type="m.key.verification.request",
+            recipient=self.allowed_user_id,
+            recipient_device=target_device,
+            content={
+                "from_device": self.client.device_id,
+                "methods": ["m.sas.v1"],
+                "timestamp": int(time.time() * 1000),
+                "transaction_id": tx_id,
+            },
+        )
+        await self.client.to_device(req_msg)
+        logger.info(
+            "m.key.verification.request aktiv gesendet an %s (%s), tx=%s",
+            self.allowed_user_id,
+            target_device,
+            tx_id,
+        )
+        return tx_id
+
+    async def _send_start_if_pending(self, tx_id: str) -> None:
+        """If the remote client accepted via ready but hasn't sent start within 0.6s, we send start."""
+        await asyncio.sleep(0.6)
+        session = self.sessions.get(tx_id)
+        if not session or session.sas is not None or session.done_sent:
+            return
+        if not session.other_device or session.other_device == "*":
+            return
+        await self.send_start(session)
+
+    async def send_start(self, session: SasSession) -> None:
+        """Sends m.key.verification.start (m.sas.v1) when we act as the SAS initiator."""
+        sas_obj = vodozemac.Sas()
+        session.sas = sas_obj
+        session.own_pubkey = sas_obj.public_key.to_base64()
+        session.we_started = True
+        self._clear_nio_outgoing_for_tx(session.transaction_id)
+
+        start_msg = ToDeviceMessage(
+            type="m.key.verification.start",
+            recipient=session.other_user,
+            recipient_device=session.other_device,
+            content={
+                "from_device": self.client.device_id,
+                "transaction_id": session.transaction_id,
+                "method": "m.sas.v1",
+                "key_agreement_protocols": ["curve25519-hkdf-sha256"],
+                "hashes": ["sha256"],
+                "message_authentication_codes": ["hkdf-hmac-sha256.v2", "hkdf-hmac-sha256"],
+                "short_authentication_string": ["emoji", "decimal"],
+            },
+        )
+        await self.client.to_device(start_msg)
+        logger.info(
+            "m.key.verification.start gesendet an %s (%s), tx=%s",
+            session.other_user,
+            session.other_device,
+            session.transaction_id,
+        )
 
     def get_latest_active_session(self) -> Optional[SasSession]:
         """Returns the most recent SAS session waiting for user confirmation."""
@@ -234,6 +316,24 @@ class SasVerificationManager:
             logger.info("m.key.verification.ready gesendet an %s (%s), tx=%s", event.sender, from_device, tx_id)
             return None
 
+        if ev_type == "m.key.verification.ready":
+            tx_id = content.get("transaction_id")
+            from_device = content.get("from_device")
+            methods = content.get("methods") or []
+            session = self.sessions.get(tx_id) if tx_id else None
+            if not session or not from_device or "m.sas.v1" not in methods:
+                return None
+
+            logger.info(
+                "m.key.verification.ready empfangen von %s (%s), tx=%s",
+                event.sender,
+                from_device,
+                tx_id,
+            )
+            session.other_device = from_device
+            asyncio.create_task(self._send_start_if_pending(tx_id))
+            return None
+
         if ev_type == "m.key.verification.done":
             tx_id = content.get("transaction_id")
             session = self.sessions.get(tx_id) if tx_id else None
@@ -286,16 +386,23 @@ class SasVerificationManager:
             await self._send_cancel(event.sender, from_device, tx_id, "m.unknown_method", "Unsupported SAS")
             return None
 
+        session = self.sessions.get(tx_id)
+        if session and session.we_started and self.client.device_id and self.client.device_id < from_device:
+            # Matrix spec tie-breaker: same user, lexicographically smaller device_id keeps its start
+            logger.info("SAS start tie-breaker: unser device_id (%s) < %s, behalte eigenen start (tx=%s)", self.client.device_id, from_device, tx_id)
+            return None
+
         sas_obj = vodozemac.Sas()
         own_pubkey = sas_obj.public_key.to_base64()
         commitment = compute_sas_commitment(own_pubkey, content)
 
-        session = self.sessions.get(tx_id) or SasSession(
+        session = session or SasSession(
             transaction_id=tx_id,
             other_user=event.sender,
             other_device=from_device,
         )
         session.other_device = from_device
+        session.we_started = False
         session.sas = sas_obj
         session.own_pubkey = own_pubkey
         session.chosen_key_agreement = chosen_ka
@@ -328,8 +435,43 @@ class SasVerificationManager:
         )
         return None
 
+    async def handle_accept(self, event: KeyVerificationAccept) -> Optional[str]:
+        """Handles m.key.verification.accept when we sent start, and sends our ephemeral Curve25519 key."""
+        if event.sender != self.allowed_user_id:
+            return None
+
+        tx_id = event.transaction_id
+        self._clear_nio_outgoing_for_tx(tx_id)
+        session = self.sessions.get(tx_id)
+        if not session or not session.we_started or not session.sas:
+            return None
+
+        content = (event.source or {}).get("content") or {}
+        session.chosen_key_agreement = content.get("key_agreement_protocol") or "curve25519-hkdf-sha256"
+        session.chosen_mac_method = content.get("message_authentication_code") or "hkdf-hmac-sha256.v2"
+        session.chosen_sas_methods = content.get("short_authentication_string") or ["emoji", "decimal"]
+        session.their_commitment = content.get("commitment") or ""
+
+        key_msg = ToDeviceMessage(
+            type="m.key.verification.key",
+            recipient=session.other_user,
+            recipient_device=session.other_device,
+            content={
+                "transaction_id": tx_id,
+                "key": session.own_pubkey,
+            },
+        )
+        await self.client.to_device(key_msg)
+        logger.info(
+            "m.key.verification.accept empfangen -> eigenen Curve25519-Key gesendet an %s (%s), tx=%s",
+            session.other_user,
+            session.other_device,
+            tx_id,
+        )
+        return None
+
     async def handle_key(self, event: KeyVerificationKey) -> Optional[SasSession]:
-        """Handles m.key.verification.key, sends our public key, and derives the SAS emojis."""
+        """Handles m.key.verification.key, sends our public key if responder, derives SAS, and optionally auto-confirms."""
         if event.sender != self.allowed_user_id:
             return None
 
@@ -345,31 +487,40 @@ class SasVerificationManager:
             vodozemac.Curve25519PublicKey.from_base64(their_pubkey)
         )
 
-        # Send our ephemeral Curve25519 public key back
-        key_msg = ToDeviceMessage(
-            type="m.key.verification.key",
-            recipient=session.other_user,
-            recipient_device=session.other_device,
-            content={
-                "transaction_id": tx_id,
-                "key": session.own_pubkey,
-            },
-        )
-        await self.client.to_device(key_msg)
+        # If the other party initiated start, we send our ephemeral Curve25519 public key back now.
+        # If we initiated start, we already sent our key upon receiving m.key.verification.accept.
+        if not session.we_started:
+            key_msg = ToDeviceMessage(
+                type="m.key.verification.key",
+                recipient=session.other_user,
+                recipient_device=session.other_device,
+                content={
+                    "transaction_id": tx_id,
+                    "key": session.own_pubkey,
+                },
+            )
+            await self.client.to_device(key_msg)
 
-        # Compute SAS extra_info (other party initiated start)
+        # Compute SAS extra_info (initiator MUST come first per Matrix Spec!)
+        if session.we_started:
+            first_u, first_d, first_k = self.client.user_id, self.client.device_id, session.own_pubkey
+            second_u, second_d, second_k = session.other_user, session.other_device, session.their_pubkey
+        else:
+            first_u, first_d, first_k = session.other_user, session.other_device, session.their_pubkey
+            second_u, second_d, second_k = self.client.user_id, self.client.device_id, session.own_pubkey
+
         if session.chosen_key_agreement == "curve25519-hkdf-sha256":
             extra_info = (
                 f"MATRIX_KEY_VERIFICATION_SAS|"
-                f"{session.other_user}|{session.other_device}|{session.their_pubkey}|"
-                f"{self.client.user_id}|{self.client.device_id}|{session.own_pubkey}|"
+                f"{first_u}|{first_d}|{first_k}|"
+                f"{second_u}|{second_d}|{second_k}|"
                 f"{tx_id}"
             )
         else:
             extra_info = (
                 f"MATRIX_KEY_VERIFICATION_SAS"
-                f"{session.other_user}{session.other_device}"
-                f"{self.client.user_id}{self.client.device_id}"
+                f"{first_u}{first_d}"
+                f"{second_u}{second_d}"
                 f"{tx_id}"
             )
 
@@ -378,11 +529,17 @@ class SasVerificationManager:
         session.decimals = tuple(sas_bytes.decimals)
 
         logger.info(
-            "SAS Emojis berechnet für tx=%s: %s (Decimals: %s)",
+            "SAS Emojis berechnet für tx=%s (we_started=%s): %s (Decimals: %s)",
             tx_id,
+            session.we_started,
             session.formatted_emojis(),
             session.formatted_decimals(),
         )
+
+        if self.auto_confirm:
+            logger.info("Auto-Confirm aktiv: sende m.key.verification.mac automatisch für tx=%s", tx_id)
+            await self.confirm_session(tx_id)
+
         return session
 
     async def handle_mac(self, event: KeyVerificationMac) -> Tuple[Optional[SasSession], bool]:

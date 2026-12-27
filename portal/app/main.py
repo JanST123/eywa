@@ -394,6 +394,32 @@ async def register_matrix_user(username: str, password: str, admin: bool = False
         return resp.json()
 
 
+async def set_device_display_name(access_token: str, device_id: str, display_name: str) -> None:
+    """Sets the display name of an existing Matrix device so no extra login device is needed."""
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            await client.put(
+                f"{MATRIX_HOMESERVER_URL}/_matrix/client/v3/devices/{device_id}",
+                headers={"Authorization": f"Bearer {access_token}"},
+                json={"display_name": display_name},
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Konnte Device-Name für %s nicht setzen: %s", device_id, exc)
+
+
+async def logout_matrix_token(access_token: str) -> None:
+    """Logs out an unused registration device token cleanly so the user has no stray empty device."""
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            await client.post(
+                f"{MATRIX_HOMESERVER_URL}/_matrix/client/v3/logout",
+                headers={"Authorization": f"Bearer {access_token}"},
+                json={},
+            )
+    except Exception:  # noqa: BLE001
+        pass
+
+
 async def get_synapse_admin_token() -> str:
     """Returns a cached Synapse admin access_token, registering @eywa-admin once if needed."""
     if not db_pool:
@@ -691,8 +717,21 @@ async def register_submit(
 
     try:
         parent_reg = await register_matrix_user(parent_localpart, parent_matrix_pw)
+        if parent_reg.get("access_token"):
+            await logout_matrix_token(parent_reg["access_token"])
         child_reg = await register_matrix_user(child_localpart, child_matrix_pw)
-        observer_login = await login_matrix_observer(child_reg["user_id"], child_matrix_pw)
+        if child_reg.get("access_token") and child_reg.get("device_id"):
+            await set_device_display_name(
+                child_reg["access_token"],
+                child_reg["device_id"],
+                "Eywa Child Safety Observer",
+            )
+            observer_login = {
+                "access_token": child_reg["access_token"],
+                "device_id": child_reg["device_id"],
+            }
+        else:
+            observer_login = await login_matrix_observer(child_reg["user_id"], child_matrix_pw)
     except Exception as exc:  # noqa: BLE001
         logger.error("Fehler bei Matrix-Account-Erstellung: %s", exc)
         return _err(f"Matrix-Accounts konnten nicht angelegt werden: {exc}")
@@ -972,6 +1011,26 @@ async def dashboard(request: Request, child: Optional[str] = None):
 
     invites_remaining = max(0, MAX_INVITES_PER_FAMILY - len(invites))
 
+    verify_status: Dict[str, Any] = {
+        "has_cross_signing": False,
+        "observer_verified": False,
+        "other_verified_devices": [],
+    }
+    if active_child and db_pool:
+        try:
+            async with httpx.AsyncClient(timeout=2.5) as client:
+                vresp = await client.get(
+                    f"{GUARDIAN_INTERNAL_URL}/internal/verify-status",
+                    headers={"Authorization": f"Bearer {SESSION_SECRET}"},
+                    params={"family_id": active_child["id"]},
+                )
+                if vresp.status_code == 200:
+                    vdata = vresp.json()
+                    if vdata.get("ok"):
+                        verify_status = vdata
+        except Exception:  # noqa: BLE001
+            pass
+
     return render_page(
         request,
         "dashboard.html",
@@ -989,6 +1048,7 @@ async def dashboard(request: Request, child: Optional[str] = None):
             "invites_remaining": invites_remaining,
             "max_invites": MAX_INVITES_PER_FAMILY,
             "smtp_enabled": bool(SMTP_HOST and SMTP_USER and SMTP_PASSWORD),
+            "verify_status": verify_status,
         },
     )
 
@@ -1023,7 +1083,18 @@ async def add_child_route(
 
     try:
         child_reg = await register_matrix_user(child_localpart, child_matrix_pw)
-        observer_login = await login_matrix_observer(child_reg["user_id"], child_matrix_pw)
+        if child_reg.get("access_token") and child_reg.get("device_id"):
+            await set_device_display_name(
+                child_reg["access_token"],
+                child_reg["device_id"],
+                "Eywa Child Safety Observer",
+            )
+            observer_login = {
+                "access_token": child_reg["access_token"],
+                "device_id": child_reg["device_id"],
+            }
+        else:
+            observer_login = await login_matrix_observer(child_reg["user_id"], child_matrix_pw)
     except Exception as exc:  # noqa: BLE001
         logger.error("Fehler beim Anlegen des Kinder-Matrix-Accounts: %s", exc)
         raise HTTPException(status_code=502, detail=f"Matrix-Account konnte nicht angelegt werden: {exc}")
@@ -1262,6 +1333,41 @@ async def api_room_summary(request: Request) -> JSONResponse:
             return JSONResponse(status_code=resp.status_code, content=resp.json())
     except Exception as exc:  # noqa: BLE001
         logger.error("Fehler beim Abrufen der Gruppen-Zusammenfassung vom Guardian: %s", exc)
+        return JSONResponse(
+            status_code=200,
+            content={"ok": False, "error": "Der Guardian-Dienst antwortet gerade nicht. Bitte versuche es gleich erneut."},
+        )
+
+
+@app.post("/api/element-x/verify")
+async def api_element_x_verify(request: Request) -> JSONResponse:
+    """Triggers an active SAS verification popup from Eywa Child Safety Observer to the child's Element X device."""
+    family = await get_current_family(request)
+    if not family or not db_pool:
+        raise HTTPException(status_code=401, detail="Nicht angemeldet.")
+
+    child_id = None
+    try:
+        body = await request.json()
+        if isinstance(body, dict):
+            child_id = body.get("child_id") or None
+    except Exception:  # noqa: BLE001
+        pass
+
+    child = await resolve_child_for_family(family["id"], child_id)
+    if not child:
+        raise HTTPException(status_code=404, detail="Kind nicht gefunden.")
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(
+                f"{GUARDIAN_INTERNAL_URL}/internal/verify-device",
+                headers={"Authorization": f"Bearer {SESSION_SECRET}"},
+                json={"family_id": child["id"]},
+            )
+            return JSONResponse(status_code=resp.status_code, content=resp.json())
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Fehler beim Auslösen der Element-X Verifizierung: %s", exc)
         return JSONResponse(
             status_code=200,
             content={"ok": False, "error": "Der Guardian-Dienst antwortet gerade nicht. Bitte versuche es gleich erneut."},

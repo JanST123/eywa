@@ -636,10 +636,59 @@ class MultiTenantGuardianRunner:
                 }
             )
 
+        async def handle_verify_status(request: web.Request) -> web.Response:
+            if not _authorized(request):
+                return web.json_response({"error": "Unauthorized"}, status=401)
+            if not self.service:
+                return web.json_response({"error": "Service not ready"}, status=503)
+            family_id = request.query.get("family_id", "")
+            observer = self.service.observers.get(family_id)
+            if not observer:
+                return web.json_response({"ok": False, "error": "Observer not active"}, status=404)
+            status = await observer.check_observer_verification_status()
+            return web.json_response({"ok": True, **status})
+
+        async def handle_verify_device(request: web.Request) -> web.Response:
+            if not _authorized(request):
+                return web.json_response({"error": "Unauthorized"}, status=401)
+            if not self.service:
+                return web.json_response({"error": "Service not ready"}, status=503)
+            body = await request.json()
+            family_id = body.get("family_id", "")
+            observer = self.service.observers.get(family_id)
+            if not observer:
+                return web.json_response({"ok": False, "error": "Familie aktuell nicht aktiv im Guardian."}, status=404)
+
+            status = await observer.check_observer_verification_status()
+            if status.get("observer_verified"):
+                return web.json_response({"ok": True, "already_verified": True, **status})
+            other_devs = status.get("other_verified_devices") or []
+            if not other_devs:
+                return web.json_response(
+                    {
+                        "ok": False,
+                        "already_verified": False,
+                        "no_element_x": True,
+                        "error": "Kein angemeldetes Element-X-Gerät gefunden. Melde dein Kind zuerst in Element X an.",
+                    },
+                    status=200,
+                )
+            tx_id = await observer.sas_verifier.initiate_verification(target_device="*")
+            return web.json_response(
+                {
+                    "ok": True,
+                    "already_verified": False,
+                    "tx_id": tx_id,
+                    "target_devices": other_devs,
+                }
+            )
+
         app = web.Application()
         app.router.add_get("/health", handle_health)
         app.router.add_get("/metrics", handle_metrics)
         app.router.add_post("/internal/summary", handle_summary)
+        app.router.add_get("/internal/verify-status", handle_verify_status)
+        app.router.add_post("/internal/verify-device", handle_verify_device)
         runner = web.AppRunner(app)
         await runner.setup()
         site = web.TCPSite(runner, "0.0.0.0", port)

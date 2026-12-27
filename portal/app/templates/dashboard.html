@@ -151,6 +151,25 @@
       Server: <code>{{ domain }}</code><br>
       {% if is_en %}Username{% else %}Benutzername{% endif %}: <code>{{ active_child.child_user_id.lstrip('@').split(':')[0] }}</code><br>
       {% if active_child_pw %}{% if is_en %}Password{% else %}Passwort{% endif %}: <code>{{ active_child_pw }}</code><br>{% endif %}
+      <div style="margin-top:0.65rem; padding-top:0.6rem; border-top:1px dashed #cbd5e1;">
+        {% if verify_status and verify_status.observer_verified %}
+          <div style="font-size:0.86rem; color:#065f46; font-weight:700; margin-bottom:0.4rem;">
+            ✅ {% if is_en %}Element X &amp; Guardian verified (messages send smoothly){% else %}Element X &amp; Schutz-Dienst verifiziert (Nachrichten senden klappt){% endif %}
+          </div>
+        {% else %}
+          <div id="verify-status-msg" class="alert alert-info" style="display:none; font-size:0.84rem; padding:0.55rem 0.7rem; margin-bottom:0.5rem;"></div>
+          <button id="verify-ex-btn" type="button" class="btn btn-secondary" style="width:100%; font-size:0.88rem; padding:0.5rem 0.9rem;" onclick="triggerElementXVerify()">
+            🔐 {% if is_en %}Verify Element X with Guardian{% else %}Element X mit Schutz-Dienst verifizieren{% endif %}
+          </button>
+          <div class="muted" style="font-size:0.8rem; margin-top:0.35rem;">
+            {% if is_en %}
+              After signing into Element X, tap here once and confirm <strong>Accept → They match</strong> on your child's phone so Element X never blocks outgoing messages.
+            {% else %}
+              Nach der Anmeldung in Element X einmal hier klicken und auf dem Kinder-Handy <strong>Annehmen → Stimmen überein</strong> tippen, damit Element X beim Senden keine Sicherheitswarnung zeigt.
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
       <form method="post" action="/account/reset-matrix-password" style="margin-top:0.65rem;" onsubmit="return confirm('{% if is_en %}Generate a new password for {{ active_child.child_name }}\'s account?{% else %}Neues Passwort für {{ active_child.child_name }}s Account generieren?{% endif %}');">
         <input type="hidden" name="target" value="child">
         <input type="hidden" name="child_id" value="{{ active_child.id }}">
@@ -355,6 +374,11 @@ const T = IS_EN ? {
   qrConnected: "Connected!",
   qrBtnDefault: "📷 Load WhatsApp QR Code",
   qrRefreshed: "QR code refreshed — please scan with WhatsApp now...",
+  verifying: "Sending verification popup to Element X...",
+  verifyAlready: "✅ Already verified! Element X and Guardian trust each other.",
+  verifyNoEx: "ℹ️ No signed-in Element X device found yet. Please sign into Element X on your child's phone first, then click here again.",
+  verifySent: "📱 Verification popup sent to Element X! Open Element X on your child's phone now and tap Accept → They match.",
+  verifyErr: "❌ Could not start verification: ",
 } : {
   copied: "✅ Link kopiert!",
   copyPrompt: "Einladungs-Link kopieren:",
@@ -388,8 +412,52 @@ const T = IS_EN ? {
   qrConnected: "Verbunden!",
   qrBtnDefault: "📷 WhatsApp QR-Code laden",
   qrRefreshed: "QR-Code aktualisiert — bitte jetzt mit WhatsApp scannen...",
+  verifying: "Sende Verifizierungs-Popup an Element X...",
+  verifyAlready: "✅ Bereits verifiziert! Element X und Schutz-Dienst vertrauen sich.",
+  verifyNoEx: "ℹ️ Noch kein angemeldetes Element-X-Gerät gefunden. Melde dein Kind zuerst in Element X an und klicke danach hier.",
+  verifySent: "📱 Verifizierungs-Anfrage an Element X gesendet! Öffne jetzt Element X auf dem Kinder-Handy und tippe auf Annehmen → Stimmen überein.",
+  verifyErr: "❌ Verifizierung konnte nicht gestartet werden: ",
 };
 let qrActive = false;
+
+async function triggerElementXVerify() {
+  const btn = document.getElementById("verify-ex-btn");
+  const box = document.getElementById("verify-status-msg");
+  if (!btn || !box) return;
+  btn.disabled = true;
+  box.style.display = "block";
+  box.className = "alert alert-info";
+  box.textContent = T.verifying;
+  try {
+    const res = await fetch("/api/element-x/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ child_id: ACTIVE_CHILD_ID }),
+    });
+    const data = await safeParseJson(res);
+    if (data.already_verified) {
+      box.className = "alert alert-success";
+      box.textContent = T.verifyAlready;
+      btn.style.display = "none";
+      return;
+    }
+    if (data.no_element_x) {
+      box.className = "alert alert-info";
+      box.textContent = T.verifyNoEx;
+      return;
+    }
+    if (!data.ok) {
+      throw new Error(data.error || "Unknown error");
+    }
+    box.className = "alert alert-success";
+    box.textContent = T.verifySent;
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = T.verifyErr + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
 
 async function copyInviteLink(url, btn) {
   try {

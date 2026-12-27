@@ -17,6 +17,7 @@ from nio import (
     InviteMemberEvent,
     JoinError,
     JoinedRoomsResponse,
+    KeyVerificationAccept,
     KeyVerificationCancel,
     KeyVerificationKey,
     KeyVerificationMac,
@@ -105,7 +106,97 @@ class FamilyObserver:
         self.sas_verifier = SasVerificationManager(
             client=self.client,
             allowed_user_id=family_config.child.user_id,
+            auto_confirm=True,
         )
+        self._observer_verified_cache: bool = False
+        self._auto_verify_sent_devices: set[str] = set()
+        self._last_verify_check_ts: float = 0.0
+
+    async def check_observer_verification_status(self) -> Dict[str, object]:
+        """Queries Synapse /keys/query to check if this observer device is cross-signed by the child's self_signing key."""
+        import httpx
+
+        uid = self.family.child.user_id
+        obs_dev = self.client.device_id or ""
+        hs_url = self.app_config.matrix.homeserver_url.rstrip("/")
+        token = self.client.access_token or ""
+        result: Dict[str, object] = {
+            "observer_device_id": obs_dev,
+            "has_cross_signing": False,
+            "observer_verified": False,
+            "other_verified_devices": [],
+        }
+        if not (hs_url and token and uid and obs_dev):
+            return result
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(
+                    f"{hs_url}/_matrix/client/v3/keys/query",
+                    headers={"Authorization": f"Bearer {token}"},
+                    json={"device_keys": {uid: []}},
+                )
+                if resp.status_code != 200:
+                    return result
+                data = resp.json()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("[%s] Fehler bei /keys/query: %s", self.family.family_id, exc)
+            return result
+
+        ssk_obj = (data.get("self_signing_keys") or {}).get(uid) or {}
+        ssk_keys = list((ssk_obj.get("keys") or {}).keys())
+        if not ssk_keys:
+            return result
+        ssk_key_id = ssk_keys[0]
+        result["has_cross_signing"] = True
+
+        dev_map = (data.get("device_keys") or {}).get(uid) or {}
+        obs_sigs = ((dev_map.get(obs_dev) or {}).get("signatures") or {}).get(uid) or {}
+        obs_verified = ssk_key_id in obs_sigs
+        result["observer_verified"] = obs_verified
+        if obs_verified:
+            self._observer_verified_cache = True
+
+        other_verified: List[str] = []
+        for dev_id, dev_info in dev_map.items():
+            if dev_id == obs_dev:
+                continue
+            sigs = ((dev_info or {}).get("signatures") or {}).get(uid) or {}
+            if ssk_key_id in sigs:
+                other_verified.append(dev_id)
+        result["other_verified_devices"] = other_verified
+        return result
+
+    async def maybe_auto_request_verification(self) -> None:
+        """
+        Periodically checks if a verified Element X device logged in while this observer
+        is still unsigned, and automatically pushes a one-time SAS verification popup to it.
+        """
+        if self._observer_verified_cache:
+            return
+        now = time.monotonic()
+        if now - self._last_verify_check_ts < 25.0:
+            return
+        self._last_verify_check_ts = now
+
+        status = await self.check_observer_verification_status()
+        if status.get("observer_verified"):
+            return
+        other_devs = status.get("other_verified_devices") or []
+        new_devs = [d for d in other_devs if d not in self._auto_verify_sent_devices]
+        if not new_devs:
+            return
+        for dev_id in new_devs:
+            self._auto_verify_sent_devices.add(dev_id)
+        try:
+            tx_id = await self.sas_verifier.initiate_verification(target_device="*")
+            logger.info(
+                "[%s] Neues verifiziertes Element-X Gerät (%s) erkannt, Observer noch unsigniert -> automatische Verifizierungsanfrage gesendet (tx=%s).",
+                self.family.family_id,
+                ",".join(new_devs),
+                tx_id,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[%s] Automatische Verifizierungsanfrage fehlgeschlagen: %s", self.family.family_id, exc)
 
     async def on_to_device_event(self, event: object) -> None:
         """Handles interactive SAS emoji verification events from the child's Element client."""
@@ -114,9 +205,11 @@ class FamilyObserver:
                 await self.sas_verifier.handle_unknown_to_device(event)
             elif isinstance(event, KeyVerificationStart):
                 await self.sas_verifier.handle_start(event)
+            elif isinstance(event, KeyVerificationAccept):
+                await self.sas_verifier.handle_accept(event)
             elif isinstance(event, KeyVerificationKey):
                 session = await self.sas_verifier.handle_key(event)
-                if session:
+                if session and not self.sas_verifier.auto_confirm:
                     msg = (
                         f"🔐 **Geräte-Verifizierung für {self.family.child_name} gestartet!**\n"
                         f"*(Anfrage von Gerät `{session.other_device}`)*\n\n"
@@ -132,6 +225,12 @@ class FamilyObserver:
             elif isinstance(event, KeyVerificationMac):
                 session, completed = await self.sas_verifier.handle_mac(event)
                 if completed and session:
+                    self._observer_verified_cache = True
+                    logger.info(
+                        "[%s] Geräte-Verifizierung erfolgreich abgeschlossen mit %s!",
+                        self.family.family_id,
+                        session.other_device,
+                    )
                     await self.bot_service.send_parent_message(
                         self.family,
                         f"✅ **Geräte-Verifizierung erfolgreich abgeschlossen!**\n"
@@ -1343,6 +1442,7 @@ class MatrixGuardianService:
             (
                 UnknownToDeviceEvent,
                 KeyVerificationStart,
+                KeyVerificationAccept,
                 KeyVerificationKey,
                 KeyVerificationMac,
                 KeyVerificationCancel,
@@ -1374,6 +1474,7 @@ class MatrixGuardianService:
                             observer.client.get_users_for_key_claiming()
                         )
                     await observer.check_and_notify_new_rooms(is_initial_boot=False)
+                    await observer.maybe_auto_request_verification()
             except asyncio.CancelledError:
                 break
             except Exception as exc:  # noqa: BLE001
