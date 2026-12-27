@@ -17,6 +17,7 @@ data:
     bridge:
       command_prefix: "!wa"
       personal_filtering_spaces: false
+      split_portals: true
       cleanup_on_logout:
         enabled: true
         manual:

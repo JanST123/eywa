@@ -16,6 +16,7 @@ from nio import (
     AsyncClientConfig,
     InviteMemberEvent,
     JoinError,
+    JoinedRoomsResponse,
     KeyVerificationCancel,
     KeyVerificationKey,
     KeyVerificationMac,
@@ -198,6 +199,19 @@ class FamilyObserver:
 
     async def check_and_notify_new_rooms(self, is_initial_boot: bool = False) -> None:
         """Checks all currently joined rooms of the child and alerts parents on newly discovered ones."""
+        # matrix-nio does not prune departed/deleted rooms from client.rooms on sync.
+        # Cross-check against Synapse's authoritative /joined_rooms list so deleted rooms never linger.
+        try:
+            joined_resp = await self.client.joined_rooms()
+            if isinstance(joined_resp, JoinedRoomsResponse):
+                joined_set = set(joined_resp.rooms)
+                for stale_rid in list(self.client.rooms.keys()):
+                    if stale_rid not in joined_set:
+                        self.client.rooms.pop(stale_rid, None)
+                        self.buffers.pop(stale_rid, None)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("[%s] Konnte /joined_rooms nicht abfragen: %s", self.family.family_id, exc)
+
         existing_known = await self.state.list_known_rooms(self.family.family_id)
         is_very_first_boot = is_initial_boot and len(existing_known) == 0
         in_grace_window = await self.bot_service.is_in_initial_sync_grace(self.family.family_id)
@@ -1348,6 +1362,9 @@ class MatrixGuardianService:
             try:
                 resp = await observer.client.sync(timeout=30000, full_state=False)
                 if isinstance(resp, SyncResponse):
+                    for left_room_id in list(resp.rooms.leave.keys()):
+                        observer.client.rooms.pop(left_room_id, None)
+                        observer.buffers.pop(left_room_id, None)
                     if observer.client.should_upload_keys:
                         await observer.client.keys_upload()
                     if observer.client.should_query_keys:
@@ -1398,6 +1415,8 @@ class MatrixGuardianService:
             try:
                 resp = await self.bot_client.sync(timeout=30000, full_state=False)
                 if isinstance(resp, SyncResponse):
+                    for left_room_id in list(resp.rooms.leave.keys()):
+                        self.bot_client.rooms.pop(left_room_id, None)
                     if self.bot_client.should_upload_keys:
                         await self.bot_client.keys_upload()
                     if self.bot_client.should_query_keys:
