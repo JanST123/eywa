@@ -1140,6 +1140,65 @@ async def add_child_route(
     return resp
 
 
+async def _wait_for_bridge_room_cleanup(user_id: str, max_wait: float = 90.0) -> None:
+    """
+    Polls Synapse Admin API /joined_rooms until mautrix-whatsapp's async cleanup_on_logout
+    finishes deleting/parting rooms (count reaches 0 or stabilizes for 3 checks),
+    preventing Synapse deactivate_account 403 'not in room' race errors.
+    """
+    try:
+        admin_token = await get_synapse_admin_token()
+    except Exception:  # noqa: BLE001
+        await asyncio.sleep(10)
+        return
+
+    elapsed = 0.0
+    interval = 2.5
+    last_count: Optional[int] = None
+    stable_checks = 0
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        while elapsed < max_wait:
+            await asyncio.sleep(interval)
+            elapsed += interval
+            try:
+                resp = await client.get(
+                    f"{MATRIX_HOMESERVER_URL}/_synapse/admin/v1/users/{user_id}/joined_rooms",
+                    headers={"Authorization": f"Bearer {admin_token}"},
+                )
+                if resp.status_code != 200:
+                    continue
+                total = int(resp.json().get("total", 0))
+                if total == 0:
+                    return
+                if last_count is not None and total == last_count:
+                    stable_checks += 1
+                    if stable_checks >= 3:
+                        return
+                else:
+                    stable_checks = 0
+                last_count = total
+            except Exception:  # noqa: BLE001
+                continue
+
+
+async def _cleanup_and_deactivate_users_bg(user_ids: List[str]) -> None:
+    """Background task: logs out WhatsApp sessions, waits for bridge room cleanup, then deactivates Synapse users."""
+    try:
+        users_with_logins: List[str] = []
+        for uid in user_ids:
+            if await _logout_whatsapp_bridge(uid):
+                users_with_logins.append(uid)
+
+        for uid in users_with_logins:
+            await _wait_for_bridge_room_cleanup(uid)
+
+        for uid in user_ids:
+            await deactivate_matrix_user(uid)
+        logger.info("Hintergrund-Bereinigung & Synapse-Deaktivierung abgeschlossen für: %s", ", ".join(user_ids))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Fehler in Hintergrund-Bereinigung für %s: %s", user_ids, exc)
+
+
 @app.post("/children/{child_id}/delete")
 async def delete_child_route(request: Request, child_id: str):
     """Removes a single child from a family (only when at least one other child remains)."""
@@ -1157,16 +1216,12 @@ async def delete_child_route(request: Request, child_id: str):
             detail="Das letzte Kind kann nicht einzeln entfernt werden. Nutze unten „Konto & Daten löschen“.",
         )
 
-    had_logins = await _logout_whatsapp_bridge(target["child_user_id"])
-    if had_logins:
-        # Let mautrix-whatsapp finish async cleanup_on_logout room parting before Synapse deactivates the user
-        await asyncio.sleep(3)
-    await deactivate_matrix_user(target["child_user_id"])
     await db_pool.execute(
         "DELETE FROM children WHERE id = $1 AND family_id = $2",
         child_id,
         family["id"],
     )
+    asyncio.create_task(_cleanup_and_deactivate_users_bg([target["child_user_id"]]))
     return RedirectResponse(url="/dashboard", status_code=303)
 
 
@@ -1595,30 +1650,19 @@ async def reset_matrix_password_route(
 
 @app.post("/account/delete")
 async def delete_account(request: Request):
-    """Deletes the family and all children from the portal & logs out all WhatsApp bridge sessions."""
+    """Deletes the family and all children from the portal & schedules clean bridge logout + Synapse deactivation."""
     family = await get_current_family(request)
     if not family or not db_pool:
         return RedirectResponse(url="/login", status_code=303)
 
     children = await get_family_children(family["id"])
-    had_logins = False
-    for c in children:
-        if await _logout_whatsapp_bridge(c["child_user_id"]):
-            had_logins = True
-    if await _logout_whatsapp_bridge(family["parent_user_id"]):
-        had_logins = True
+    user_ids = [c["child_user_id"] for c in children] + [family["parent_user_id"]]
 
-    if had_logins:
-        # Give mautrix-whatsapp time to finish async cleanup_on_logout room parting
-        # so Synapse deactivate_account does not hit 403 "not in room" races.
-        await asyncio.sleep(4)
-
-    for c in children:
-        await deactivate_matrix_user(c["child_user_id"])
-    await deactivate_matrix_user(family["parent_user_id"])
-
-    # Remove family row (cascades to children & family_rooms; eywa-guardian stops observers within 10s)
+    # Remove family row immediately (cascades to children & family_rooms; eywa-guardian stops observers within 10s)
     await db_pool.execute("DELETE FROM families WHERE id = $1", family["id"])
+
+    # Run WhatsApp bridge logout + wait for async room cleanup + Synapse deactivation in background
+    asyncio.create_task(_cleanup_and_deactivate_users_bg(user_ids))
 
     resp = RedirectResponse(url="/", status_code=303)
     resp.delete_cookie("eywa_session")
