@@ -683,12 +683,51 @@ class MultiTenantGuardianRunner:
                 }
             )
 
+        async def handle_bridge_status(request: web.Request) -> web.Response:
+            """
+            Receives real-time connection state webhooks from mautrix-whatsapp (homeserver.status_endpoint).
+            Forwards genuine connection problems (rate limits, IP blocks, auth errors, persistent disconnects)
+            as structured ERROR logs so Bugsink alerts immediately, and tracks Prometheus health gauges.
+            """
+            try:
+                body = await request.json()
+            except Exception:  # noqa: BLE001
+                return web.json_response({"ok": False, "error": "invalid json"}, status=400)
+
+            state_event = str(body.get("state_event") or "UNKNOWN").upper()
+            user_id = str(body.get("user_id") or "")
+            remote_id = str(body.get("remote_id") or "")
+            error_code = str(body.get("error") or "")
+            message = str(body.get("message") or "")
+            login_key = f"{user_id}:{remote_id}" if (user_id or remote_id) else "unknown"
+
+            metrics.record_bridge_status(state_event, login_key)
+
+            if state_event in ("UNKNOWN_ERROR", "BAD_CREDENTIALS", "TRANSIENT_DISCONNECT"):
+                logger.error(
+                    "WhatsApp-Bridge Verbindungsproblem [%s] (error=%s, unhealthy_total=%d): %s [user=%s]",
+                    state_event,
+                    error_code or "none",
+                    len(metrics.unhealthy_bridge_logins),
+                    message or "(keine Detailmeldung)",
+                    user_id or "?",
+                )
+            else:
+                logger.info(
+                    "WhatsApp-Bridge Status [%s] für %s (remote=%s)",
+                    state_event,
+                    user_id or "?",
+                    remote_id or "?",
+                )
+            return web.json_response({"ok": True})
+
         app = web.Application()
         app.router.add_get("/health", handle_health)
         app.router.add_get("/metrics", handle_metrics)
         app.router.add_post("/internal/summary", handle_summary)
         app.router.add_get("/internal/verify-status", handle_verify_status)
         app.router.add_post("/internal/verify-device", handle_verify_device)
+        app.router.add_post("/internal/bridge-status", handle_bridge_status)
         runner = web.AppRunner(app)
         await runner.setup()
         site = web.TCPSite(runner, "0.0.0.0", port)

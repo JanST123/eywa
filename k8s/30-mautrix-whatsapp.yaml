@@ -18,6 +18,7 @@ data:
       command_prefix: "!wa"
       personal_filtering_spaces: false
       split_portals: true
+      transient_state_debounce: 60s
       cleanup_on_logout:
         enabled: true
         manual:
@@ -48,6 +49,7 @@ data:
       domain: "eywa.chat"
       software: standard
       async_media: true
+      status_endpoint: "http://eywa-guardian.eywa.svc.cluster.local:8081/internal/bridge-status"
 
     appservice:
       address: "http://mautrix-whatsapp.eywa.svc.cluster.local:29318"

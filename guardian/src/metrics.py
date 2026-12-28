@@ -37,6 +37,8 @@ class GuardianMetrics:
             ("new_room", "ok"): 0,
             ("new_room", "error"): 0,
         }
+        self.bridge_status_events_total: Dict[str, int] = {}
+        self.unhealthy_bridge_logins: set[str] = set()
 
     def inc_message_received(self) -> None:
         self.messages_received_total += 1
@@ -63,6 +65,15 @@ class GuardianMetrics:
     def inc_email_sent(self, email_type: str, ok: bool) -> None:
         key = (email_type, "ok" if ok else "error")
         self.emails_sent_total[key] = self.emails_sent_total.get(key, 0) + 1
+
+    def record_bridge_status(self, state_event: str, login_key: str) -> None:
+        sev = (state_event or "UNKNOWN").upper()
+        self.bridge_status_events_total[sev] = self.bridge_status_events_total.get(sev, 0) + 1
+        if sev in ("UNKNOWN_ERROR", "BAD_CREDENTIALS", "TRANSIENT_DISCONNECT"):
+            if login_key:
+                self.unhealthy_bridge_logins.add(login_key)
+        elif sev in ("CONNECTED", "LOGGED_OUT", "UNCONFIGURED"):
+            self.unhealthy_bridge_logins.discard(login_key)
 
     async def render_prometheus(
         self,
@@ -120,6 +131,18 @@ class GuardianMetrics:
         ])
         for (etype, status), val in sorted(self.emails_sent_total.items()):
             lines.append(f'eywa_emails_sent_total{{type="{etype}",status="{status}"}} {val}')
+
+        lines.extend([
+            "",
+            "# HELP eywa_whatsapp_bridge_unhealthy_logins Number of WhatsApp logins currently in an error or disconnected state.",
+            "# TYPE eywa_whatsapp_bridge_unhealthy_logins gauge",
+            f"eywa_whatsapp_bridge_unhealthy_logins {len(self.unhealthy_bridge_logins)}",
+            "",
+            "# HELP eywa_whatsapp_bridge_status_events_total Total bridge status webhook events received from mautrix-whatsapp.",
+            "# TYPE eywa_whatsapp_bridge_status_events_total counter",
+        ])
+        for state_ev, val in sorted(self.bridge_status_events_total.items()):
+            lines.append(f'eywa_whatsapp_bridge_status_events_total{{state="{state_ev}"}} {val}')
 
         if pool is not None:
             try:
