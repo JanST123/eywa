@@ -292,37 +292,19 @@ class SasVerificationManager:
             return None
 
         if ev_type == "m.key.verification.request":
-            tx_id = content.get("transaction_id")
-            from_device = content.get("from_device")
-            methods = content.get("methods") or []
-            if not tx_id or not from_device or "m.sas.v1" not in methods:
-                return None
-
-            logger.info(
-                "Eingehende m.key.verification.request von %s (%s), tx=%s",
+            # IMPORTANT: Never answer incoming m.key.verification.request broadcasts!
+            # When a user adds a 2nd Element X device and taps "Verify with another device",
+            # Element X broadcasts m.key.verification.request to '*'. Because the Observer
+            # does NOT hold the account's private self_signing key, replying 'ready' would
+            # hijack the handshake from Element X #1 and leave Element X #2 unsigned.
+            # Verification of the Observer itself is ALWAYS initiated by the Observer via
+            # initiate_verification() (auto on first login or via Dashboard button).
+            logger.debug(
+                "Ignoriere eingehende m.key.verification.request von %s (%s), tx=%s (überlasse echten Element-Geräten).",
                 event.sender,
-                from_device,
-                tx_id,
+                content.get("from_device"),
+                content.get("transaction_id"),
             )
-            session = SasSession(
-                transaction_id=tx_id,
-                other_user=event.sender,
-                other_device=from_device,
-            )
-            self.sessions[tx_id] = session
-
-            ready_msg = ToDeviceMessage(
-                type="m.key.verification.ready",
-                recipient=event.sender,
-                recipient_device=from_device,
-                content={
-                    "from_device": self.client.device_id,
-                    "methods": ["m.sas.v1"],
-                    "transaction_id": tx_id,
-                },
-            )
-            await self.client.to_device(ready_msg)
-            logger.info("m.key.verification.ready gesendet an %s (%s), tx=%s", event.sender, from_device, tx_id)
             return None
 
         if ev_type == "m.key.verification.ready":
@@ -361,6 +343,10 @@ class SasVerificationManager:
             return None
 
         tx_id = event.transaction_id
+        session = self.sessions.get(tx_id)
+        if not session:
+            # Only participate in verification transactions initiated by our Observer
+            return None
         self._clear_nio_outgoing_for_tx(tx_id)
 
         content = (event.source or {}).get("content") or {}
@@ -450,6 +436,10 @@ class SasVerificationManager:
             return None
 
         tx_id = event.transaction_id
+        session = self.sessions.get(tx_id)
+        if not session:
+            # Only participate in verification transactions initiated by our Observer
+            return None
         self._clear_nio_outgoing_for_tx(tx_id)
         session = self.sessions.get(tx_id)
         if not session or not session.we_started or not session.sas:
@@ -485,6 +475,10 @@ class SasVerificationManager:
             return None
 
         tx_id = event.transaction_id
+        session = self.sessions.get(tx_id)
+        if not session:
+            # Only participate in verification transactions initiated by our Observer
+            return None
         self._clear_nio_outgoing_for_tx(tx_id)
         session = self.sessions.get(tx_id)
         if not session or not session.sas:
@@ -560,10 +554,10 @@ class SasVerificationManager:
             return None, False
 
         tx_id = event.transaction_id
-        self._clear_nio_outgoing_for_tx(tx_id)
         session = self.sessions.get(tx_id)
         if not session or not session.established:
             return None, False
+        self._clear_nio_outgoing_for_tx(tx_id)
 
         their_info_base = (
             f"MATRIX_KEY_VERIFICATION_MAC"
@@ -628,6 +622,10 @@ class SasVerificationManager:
     async def handle_cancel(self, event: KeyVerificationCancel) -> Optional[Tuple[str, str]]:
         """Handles m.key.verification.cancel and cleans up the session."""
         tx_id = event.transaction_id
+        session = self.sessions.get(tx_id)
+        if not session:
+            # Only participate in verification transactions initiated by our Observer
+            return None
         self._clear_nio_outgoing_for_tx(tx_id)
         session = self.sessions.pop(tx_id, None)
         if not session:
