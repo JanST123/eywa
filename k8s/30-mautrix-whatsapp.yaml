@@ -6,7 +6,7 @@ metadata:
 data:
   config.yaml.tmpl: |
     network:
-      displayname_template: "{{or .BusinessName .PushName .JID}}"
+      displayname_template: '{{or .FullName .BusinessName .PushName .Phone .RedactedPhone "Unbekannt"}}'
       os_name: "Eywa Safe Messenger"
       browser_name: "Chrome"
       call_start_notices: true
@@ -17,6 +17,7 @@ data:
     bridge:
       command_prefix: "!wa"
       personal_filtering_spaces: false
+      private_chat_portal_meta: true
       split_portals: true
       transient_state_debounce: 60s
       cleanup_on_logout:
