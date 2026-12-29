@@ -286,8 +286,11 @@ class MultiTenantGuardianRunner:
                 # 1. Start observers for newly registered families
                 for fam in active_families:
                     if fam.family_id in self.service.observers:
-                        # Sync live language updates from Dashboard without restarting observer
-                        self.service.observers[fam.family_id].family.language = fam.language
+                        # Sync live profile updates (language, name, age) from Dashboard without restarting observer
+                        live_fam = self.service.observers[fam.family_id].family
+                        live_fam.language = fam.language
+                        live_fam.child_name = fam.child_name
+                        live_fam.child_age = fam.child_age
                     if fam.family_id not in self.service.observers:
                         logger.info(
                             "Neue Familie '%s' (%s) erkannt — starte dynamischen Observer...",

@@ -39,13 +39,62 @@
         </a>
       {% endfor %}
     </div>
-    {% if can_add_child %}
-      <button type="button" class="btn btn-secondary" style="padding:0.42rem 0.9rem; font-size:0.92rem;"
-              onclick="const f=document.getElementById('add-child-form'); f.style.display = f.style.display === 'none' ? 'block' : 'none';">
-        ➕ {% if is_en %}Add another child{% else %}Weiteres Kind hinzufügen{% endif %}
-      </button>
-    {% endif %}
+    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+      {% if active_child %}
+        <button type="button" class="btn btn-outline" style="padding:0.42rem 0.85rem; font-size:0.9rem;"
+                onclick="const f=document.getElementById('edit-child-form'); const a=document.getElementById('add-child-form'); if(a) a.style.display='none'; f.style.display = f.style.display === 'none' ? 'block' : 'none';">
+          ✏️ {% if is_en %}Edit {{ active_child.child_name }}{% else %}{{ active_child.child_name }} bearbeiten{% endif %}
+        </button>
+      {% endif %}
+      {% if can_add_child %}
+        <button type="button" class="btn btn-secondary" style="padding:0.42rem 0.9rem; font-size:0.92rem;"
+                onclick="const f=document.getElementById('add-child-form'); const e=document.getElementById('edit-child-form'); if(e) e.style.display='none'; f.style.display = f.style.display === 'none' ? 'block' : 'none';">
+          ➕ {% if is_en %}Add another child{% else %}Weiteres Kind hinzufügen{% endif %}
+        </button>
+      {% endif %}
+    </div>
   </div>
+
+  {% if active_child %}
+    <div id="edit-child-form" style="display:none; margin-top:1rem; padding-top:1rem; border-top:2px dashed var(--ink);">
+      <form method="post" action="/children/{{ active_child.id }}/edit">
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+          <div style="flex:2; min-width:180px;">
+            <label for="edit-child-name" style="margin-bottom:0.25rem;">{% if is_en %}First name{% else %}Vorname{% endif %}</label>
+            <input id="edit-child-name" name="child_name" type="text" required maxlength="40" value="{{ active_child.child_name }}" style="margin-bottom:0;">
+          </div>
+          <div style="flex:1; min-width:110px; max-width:140px;">
+            <label for="edit-child-age" style="margin-bottom:0.25rem;">{% if is_en %}Age{% else %}Alter{% endif %}</label>
+            <input id="edit-child-age" name="child_age" type="number" min="6" max="18" value="{{ active_child.child_age }}" required style="margin-bottom:0;">
+          </div>
+          <button type="submit" class="btn btn-primary">💾 {% if is_en %}Save changes{% else %}Speichern{% endif %}</button>
+        </div>
+        <p class="muted" style="font-size:0.84rem; margin:0.55rem 0 0;">
+          {% if is_en %}
+            The AI safety guard automatically adapts its age calibration within seconds.
+          {% else %}
+            Der KI-Schutz passt die altersspezifische Bewertung innerhalb weniger Sekunden automatisch an.
+          {% endif %}
+        </p>
+      </form>
+      {% if children|length > 1 %}
+        <form method="post" action="/children/{{ active_child.id }}/delete" style="margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid #e5e7eb;"
+              onsubmit="return confirm('{% if is_en %}Really remove {{ active_child.child_name }} from this family account and disconnect WhatsApp?{% else %}{{ active_child.child_name }} wirklich aus diesem Familienkonto entfernen und die WhatsApp-Verbindung trennen?{% endif %}');">
+          <button type="submit" class="btn btn-outline" style="font-size:0.84rem; padding:0.42rem 0.85rem; color:var(--danger); border-color:#fecaca;">
+            🗑️ {% if is_en %}Delete {{ active_child.child_name }} from account{% else %}{{ active_child.child_name }} aus dem Konto löschen{% endif %}
+          </button>
+        </form>
+      {% else %}
+        <p class="muted" style="font-size:0.82rem; margin:0.65rem 0 0;">
+          {% if is_en %}
+            ℹ️ This is the only child in your account. To delete it completely, use "Delete entire family account" at the bottom.
+          {% else %}
+            ℹ️ Dies ist das einzige Kind im Konto. Zum vollständigen Löschen nutze unten „Gesamtes Familienkonto löschen“.
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+  {% endif %}
 
   {% if can_add_child %}
     <form id="add-child-form" method="post" action="/children/add"
@@ -71,6 +120,34 @@
     </form>
   {% endif %}
 </div>
+
+{% if notice == 'child_updated' %}
+<div class="alert alert-success">
+  ✅ {% if is_en %}Child profile updated (AI safety calibration updated automatically).{% else %}Kinder-Profil aktualisiert (KI-Altersanpassung wird automatisch übernommen).{% endif %}
+</div>
+{% elif notice == 'pw_changed' %}
+<div class="alert alert-success">
+  ✅ {% if is_en %}Your portal password has been changed.{% else %}Dein Portal-Passwort wurde erfolgreich geändert.{% endif %}
+</div>
+{% endif %}
+
+{% if err == 'pw_wrong' %}
+<div class="alert alert-error">
+  ❌ {% if is_en %}Current password is incorrect.{% else %}Das aktuelle Passwort stimmt nicht.{% endif %}
+</div>
+{% elif err == 'pw_short' %}
+<div class="alert alert-error">
+  ❌ {% if is_en %}New password must be at least 8 characters long.{% else %}Das neue Passwort muss mindestens 8 Zeichen lang sein.{% endif %}
+</div>
+{% elif err == 'pw_mismatch' %}
+<div class="alert alert-error">
+  ❌ {% if is_en %}New passwords do not match.{% else %}Die beiden neuen Passwörter stimmen nicht überein.{% endif %}
+</div>
+{% elif err == 'child_name' %}
+<div class="alert alert-error">
+  ❌ {% if is_en %}Please enter a valid first name.{% else %}Bitte gib einen gültigen Vornamen ein.{% endif %}
+</div>
+{% endif %}
 
 {% if onboarding_pws %}
 <div class="alert alert-success">
@@ -265,9 +342,9 @@
   {% else %}
     <div class="alert alert-info" style="margin-bottom:0;">
       {% if is_en %}
-        ℹ️ No WhatsApp chats synced yet. As soon as WhatsApp is linked via QR code above, all detected contacts and groups will appear here automatically (refresh the page after ~15 seconds).
+        ℹ️ No WhatsApp chats synced yet. As soon as WhatsApp is linked via QR code above, all detected contacts and groups will appear here automatically (refresh the page after approx. 1–2 minutes).
       {% else %}
-        ℹ️ Noch keine WhatsApp-Chats synchronisiert. Sobald WhatsApp oben per QR-Code verbunden ist, erscheinen hier automatisch alle erkannten Kontakte und Gruppen (Seite nach ~15 Sekunden kurz neu laden).
+        ℹ️ Noch keine WhatsApp-Chats synchronisiert. Sobald WhatsApp oben per QR-Code verbunden ist, erscheinen hier automatisch alle erkannten Kontakte und Gruppen (Seite nach ca. 1–2 Minuten kurz neu laden).
       {% endif %}
     </div>
   {% endif %}
@@ -322,6 +399,37 @@
       </div>
     {% endfor %}
   </div>
+</div>
+
+<div class="card" style="margin-bottom:1.5rem;">
+  <h3 style="margin-top:0;">🔐 {% if is_en %}Change Portal Password{% else %}Portal-Passwort ändern{% endif %}</h3>
+  <p class="muted" style="margin-top:0;">
+    {% if is_en %}
+      Change the login password for your <strong>eywa.chat</strong> parent dashboard (does not affect your Matrix / Element X passwords).
+    {% else %}
+      Ändere das Login-Passwort für dein <strong>eywa.chat</strong> Eltern-Dashboard (deine Matrix- / Element-X-Passwörter bleiben davon unberührt).
+    {% endif %}
+  </p>
+  <form method="post" action="/account/change-password">
+    {% if active_child %}<input type="hidden" name="child_id" value="{{ active_child.id }}">{% endif %}
+    <div class="grid grid-3" style="gap:0.75rem;">
+      <div>
+        <label for="current_password" style="margin-bottom:0.25rem;">{% if is_en %}Current password{% else %}Aktuelles Passwort{% endif %}</label>
+        <input id="current_password" name="current_password" type="password" required style="margin-bottom:0;">
+      </div>
+      <div>
+        <label for="new_password" style="margin-bottom:0.25rem;">{% if is_en %}New password (min. 8){% else %}Neues Passwort (mind. 8){% endif %}</label>
+        <input id="new_password" name="new_password" type="password" minlength="8" required style="margin-bottom:0;">
+      </div>
+      <div>
+        <label for="confirm_password" style="margin-bottom:0.25rem;">{% if is_en %}Confirm new password{% else %}Neues Passwort bestätigen{% endif %}</label>
+        <input id="confirm_password" name="confirm_password" type="password" minlength="8" required style="margin-bottom:0;">
+      </div>
+    </div>
+    <button type="submit" class="btn btn-outline" style="margin-top:0.85rem;">
+      🔑 {% if is_en %}Update Portal Password{% else %}Portal-Passwort aktualisieren{% endif %}
+    </button>
+  </form>
 </div>
 
 <div class="card" style="border-color:#fecaca;">

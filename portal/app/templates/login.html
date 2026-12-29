@@ -3,6 +3,15 @@
 {% block content %}
 <div class="card" style="max-width: 440px; margin: 2rem auto;">
   <h1 style="margin-top:0;">{% if lang == 'en' %}Parent Login{% else %}Eltern-Login{% endif %}</h1>
+  {% if reset_ok %}
+    <div class="alert alert-success">
+      {% if lang == 'en' %}
+        ✅ Your password has been updated. You can now sign in with your new password.
+      {% else %}
+        ✅ Dein Passwort wurde aktualisiert. Du kannst dich jetzt mit deinem neuen Passwort anmelden.
+      {% endif %}
+    </div>
+  {% endif %}
   {% if error %}
     <div class="alert alert-error">{{ error }}</div>
   {% endif %}
@@ -13,7 +22,10 @@
     <input id="password" name="password" type="password" required>
     <button type="submit" class="btn btn-primary" style="width:100%;">{% if lang == 'en' %}Sign In{% else %}Anmelden{% endif %}</button>
   </form>
-  <p class="muted" style="margin-top:1rem; text-align:center;">
+  <p class="muted" style="margin-top:0.85rem; text-align:center; font-size:0.92rem;">
+    <a href="/forgot-password">{% if lang == 'en' %}Forgot password?{% else %}Passwort vergessen?{% endif %}</a>
+  </p>
+  <p class="muted" style="margin-top:0.65rem; text-align:center;">
     {% if lang == 'en' %}
       No account yet? <a href="/register">Sign up with invite code</a>
     {% else %}

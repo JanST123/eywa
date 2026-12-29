@@ -85,6 +85,7 @@ SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("SMTP_FROM", "eywa! Jugendschutz <ey@eywa.chat>").strip()
 
 serializer = URLSafeTimedSerializer(SESSION_SECRET, salt="eywa-session")
+pw_reset_serializer = URLSafeTimedSerializer(SESSION_SECRET, salt="eywa-pw-reset")
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 DEV_PREVIEW = os.environ.get("DEV_PREVIEW", "").lower() in ("1", "true", "yes")
@@ -336,6 +337,82 @@ def send_invite_email_sync(to_email: str, code: str, invite_url: str, language: 
       <a href="{html.escape(invite_url)}" style="display:inline-block;background:#ff7a00;color:#0e0e11;text-decoration:none;font-weight:800;font-size:15px;padding:12px 20px;border:2.5px solid #0e0e11;border-radius:10px;">🚀 Jetzt kostenlos starten</a>
     </div>
     <p style="margin-top:20px;font-size:12px;color:#6b7280;">Mehr Infos &amp; Open-Source-Code: https://eywa.chat</p>
+  </div>
+</body></html>"""
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
+
+    ctx = ssl.create_default_context()
+    if SMTP_PORT == 465:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=ctx, timeout=20) as server:
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20) as server:
+            server.ehlo()
+            server.starttls(context=ctx)
+            server.ehlo()
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.send_message(msg)
+
+
+def send_password_reset_email_sync(to_email: str, reset_url: str, language: str = "de") -> None:
+    if not (SMTP_HOST and SMTP_USER and SMTP_PASSWORD):
+        raise RuntimeError("SMTP is not configured." if language == "en" else "SMTP ist nicht konfiguriert.")
+    is_en = (language or "de").lower().startswith("en")
+    msg = EmailMessage()
+    msg["Subject"] = (
+        "Reset your eywa.chat password 🔑"
+        if is_en
+        else "Passwort für eywa.chat zurücksetzen 🔑"
+    )
+    msg["From"] = SMTP_FROM
+    msg["To"] = to_email
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain="eywa.chat")
+
+    if is_en:
+        text_body = (
+            f"Hello!\n\n"
+            f"You requested a password reset for your eywa.chat parent portal account.\n"
+            f"Click the link below to set a new password (valid for 30 minutes):\n\n"
+            f"{reset_url}\n\n"
+            f"If you did not request this, you can safely ignore this email.\n\n"
+            f"Best regards,\nThe eywa.chat Team\n"
+        )
+        html_body = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"></head>
+<body style="margin:0;padding:24px 12px;background:#fff8fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0e0e11;line-height:1.55;">
+  <div style="max-width:580px;margin:0 auto;background:#ffffff;border:3px solid #0e0e11;border-radius:16px;padding:24px;box-shadow:5px 5px 0 #0e0e11;">
+    <span style="display:inline-block;background:#ff2e93;color:#0e0e11;font-weight:900;font-size:18px;padding:4px 12px;border:2.5px solid #0e0e11;border-radius:10px;">eywa!</span>
+    <h1 style="margin:14px 0 12px;font-size:21px;">Reset your password</h1>
+    <p>You requested a new password for your <strong>eywa.chat</strong> parent dashboard. This link is valid for <strong>30 minutes</strong> and can only be used once:</p>
+    <div style="margin:20px 0;text-align:center;">
+      <a href="{html.escape(reset_url)}" style="display:inline-block;background:#ff7a00;color:#0e0e11;text-decoration:none;font-weight:800;font-size:15px;padding:12px 20px;border:2.5px solid #0e0e11;border-radius:10px;">🔑 Set new password</a>
+    </div>
+    <p style="font-size:13px;color:#6b7280;">If you didn't request this reset, you can safely ignore this email. Your existing password stays unchanged.</p>
+  </div>
+</body></html>"""
+    else:
+        text_body = (
+            f"Hallo!\n\n"
+            f"Du hast angefordert, das Passwort für dein eywa.chat Eltern-Konto zurückzusetzen.\n"
+            f"Über folgenden Link kannst du ein neues Passwort vergeben (30 Minuten gültig):\n\n"
+            f"{reset_url}\n\n"
+            f"Falls du das nicht warst, kannst du diese E-Mail einfach ignorieren.\n\n"
+            f"Viele Grüße,\nDein eywa.chat Team\n"
+        )
+        html_body = f"""<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"></head>
+<body style="margin:0;padding:24px 12px;background:#fff8fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0e0e11;line-height:1.55;">
+  <div style="max-width:580px;margin:0 auto;background:#ffffff;border:3px solid #0e0e11;border-radius:16px;padding:24px;box-shadow:5px 5px 0 #0e0e11;">
+    <span style="display:inline-block;background:#ff2e93;color:#0e0e11;font-weight:900;font-size:18px;padding:4px 12px;border:2.5px solid #0e0e11;border-radius:10px;">eywa!</span>
+    <h1 style="margin:14px 0 12px;font-size:21px;">Passwort zurücksetzen</h1>
+    <p>Du hast ein neues Passwort für dein <strong>eywa.chat</strong> Eltern-Dashboard angefordert. Der Link ist <strong>30 Minuten</strong> gültig und nur einmal verwendbar:</p>
+    <div style="margin:20px 0;text-align:center;">
+      <a href="{html.escape(reset_url)}" style="display:inline-block;background:#ff7a00;color:#0e0e11;text-decoration:none;font-weight:800;font-size:15px;padding:12px 20px;border:2.5px solid #0e0e11;border-radius:10px;">🔑 Neues Passwort vergeben</a>
+    </div>
+    <p style="font-size:13px;color:#6b7280;">Falls du diese Anfrage nicht gestellt hast, kannst du diese E-Mail einfach ignorieren. Dein aktuelles Passwort bleibt unverändert.</p>
   </div>
 </body></html>"""
     msg.set_content(text_body)
@@ -813,11 +890,11 @@ async def register_submit(
 
 
 @app.get("/login", response_class=HTMLResponse)
-async def login_form(request: Request):
+async def login_form(request: Request, reset: Optional[str] = None):
     family = await get_current_family(request)
     if family:
         return RedirectResponse(url="/dashboard", status_code=303)
-    return render_page(request, "login.html", {"family": None, "error": None})
+    return render_page(request, "login.html", {"family": None, "error": None, "reset_ok": reset == "1"})
 
 
 @app.post("/login", response_class=HTMLResponse)
@@ -861,6 +938,162 @@ async def logout():
     resp.delete_cookie("eywa_session")
     resp.delete_cookie("eywa_onboarding_pw")
     return resp
+
+
+@app.get("/forgot-password", response_class=HTMLResponse)
+async def forgot_password_form(request: Request):
+    family = await get_current_family(request)
+    if family:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    return render_page(request, "forgot_password.html", {"family": None, "sent": False, "error": None})
+
+
+@app.post("/forgot-password", response_class=HTMLResponse)
+async def forgot_password_submit(request: Request, email: str = Form(...)):
+    clean_email = email.strip().lower()
+    lang = detect_language(request)
+    if db_pool and "@" in clean_email:
+        row = await db_pool.fetchrow(
+            "SELECT id, email, password_hash, language FROM families WHERE email = $1 AND is_active = TRUE",
+            clean_email,
+        )
+        if row:
+            token = pw_reset_serializer.dumps({"fid": row["id"], "ph": (row["password_hash"] or "")[:16]})
+            reset_url = f"https://{MATRIX_DOMAIN}/reset-password?token={token}"
+            try:
+                await asyncio.to_thread(
+                    send_password_reset_email_sync,
+                    row["email"],
+                    reset_url,
+                    row["language"] or lang,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.error("Fehler beim Senden der Passwort-Reset-E-Mail an %s: %s", clean_email, exc)
+    # Always return generic success to avoid user enumeration
+    return render_page(request, "forgot_password.html", {"family": None, "sent": True, "error": None})
+
+
+async def _validate_reset_token(token: str) -> Optional[asyncpg.Record]:
+    if not token or not db_pool:
+        return None
+    try:
+        payload = pw_reset_serializer.loads(token, max_age=60 * 30)
+        fid = payload.get("fid")
+        ph = payload.get("ph")
+    except BadSignature:
+        return None
+    if not fid or not ph:
+        return None
+    row = await db_pool.fetchrow(
+        "SELECT id, email, password_hash FROM families WHERE id = $1 AND is_active = TRUE",
+        fid,
+    )
+    if not row or (row["password_hash"] or "")[:16] != ph:
+        return None
+    return row
+
+
+@app.get("/reset-password", response_class=HTMLResponse)
+async def reset_password_form(request: Request, token: str = ""):
+    lang = detect_language(request)
+    row = await _validate_reset_token(token)
+    if not row and not DEV_PREVIEW:
+        err = (
+            "This password reset link is invalid or has expired. Please request a new one."
+            if lang == "en"
+            else "Dieser Link zum Zurücksetzen ist ungültig oder abgelaufen. Bitte fordere einen neuen an."
+        )
+        return render_page(
+            request,
+            "reset_password.html",
+            {"family": None, "token": "", "valid": False, "error": err},
+            status_code=400,
+        )
+    return render_page(
+        request,
+        "reset_password.html",
+        {"family": None, "token": token, "valid": True, "error": None},
+    )
+
+
+@app.post("/reset-password", response_class=HTMLResponse)
+async def reset_password_submit(
+    request: Request,
+    token: str = Form(...),
+    new_password: str = Form(...),
+    confirm_password: str = Form(...),
+):
+    lang = detect_language(request)
+    row = await _validate_reset_token(token)
+    if not row:
+        err = (
+            "This password reset link is invalid or has expired. Please request a new one."
+            if lang == "en"
+            else "Dieser Link zum Zurücksetzen ist ungültig oder abgelaufen. Bitte fordere einen neuen an."
+        )
+        return render_page(
+            request,
+            "reset_password.html",
+            {"family": None, "token": "", "valid": False, "error": err},
+            status_code=400,
+        )
+    if len(new_password) < 8:
+        err = (
+            "Password must be at least 8 characters long."
+            if lang == "en"
+            else "Das Passwort muss mindestens 8 Zeichen lang sein."
+        )
+        return render_page(
+            request,
+            "reset_password.html",
+            {"family": None, "token": token, "valid": True, "error": err},
+            status_code=400,
+        )
+    if new_password != confirm_password:
+        err = (
+            "Passwords do not match."
+            if lang == "en"
+            else "Die beiden Passwörter stimmen nicht überein."
+        )
+        return render_page(
+            request,
+            "reset_password.html",
+            {"family": None, "token": token, "valid": True, "error": err},
+            status_code=400,
+        )
+    assert db_pool is not None
+    await db_pool.execute(
+        "UPDATE families SET password_hash = $1 WHERE id = $2",
+        hash_password(new_password),
+        row["id"],
+    )
+    return RedirectResponse(url="/login?reset=1", status_code=303)
+
+
+@app.post("/account/change-password")
+async def change_password_route(
+    request: Request,
+    current_password: str = Form(...),
+    new_password: str = Form(...),
+    confirm_password: str = Form(...),
+    child_id: Optional[str] = Form(None),
+):
+    family = await get_current_family(request)
+    if not family or not db_pool:
+        return RedirectResponse(url="/login", status_code=303)
+    base = f"/dashboard?child={child_id}&" if child_id else "/dashboard?"
+    if not verify_password(current_password, family["password_hash"]):
+        return RedirectResponse(url=base + "err=pw_wrong", status_code=303)
+    if len(new_password) < 8:
+        return RedirectResponse(url=base + "err=pw_short", status_code=303)
+    if new_password != confirm_password:
+        return RedirectResponse(url=base + "err=pw_mismatch", status_code=303)
+    await db_pool.execute(
+        "UPDATE families SET password_hash = $1 WHERE id = $2",
+        hash_password(new_password),
+        family["id"],
+    )
+    return RedirectResponse(url=base + "notice=pw_changed", status_code=303)
 
 
 MAX_CHILDREN_PER_FAMILY = int(os.environ.get("PORTAL_MAX_CHILDREN", "6"))
@@ -919,7 +1152,12 @@ async def _logout_whatsapp_bridge(child_user_id: str) -> bool:
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
-async def dashboard(request: Request, child: Optional[str] = None):
+async def dashboard(
+    request: Request,
+    child: Optional[str] = None,
+    notice: Optional[str] = None,
+    err: Optional[str] = None,
+):
     family = await get_current_family(request)
     onboarding_pws = None
     children: List[Dict[str, Any]] = []
@@ -1049,6 +1287,8 @@ async def dashboard(request: Request, child: Optional[str] = None):
             "max_invites": MAX_INVITES_PER_FAMILY,
             "smtp_enabled": bool(SMTP_HOST and SMTP_USER and SMTP_PASSWORD),
             "verify_status": verify_status,
+            "notice": notice,
+            "err": err,
         },
     )
 
@@ -1197,6 +1437,45 @@ async def _cleanup_and_deactivate_users_bg(user_ids: List[str]) -> None:
         logger.info("Hintergrund-Bereinigung & Synapse-Deaktivierung abgeschlossen für: %s", ", ".join(user_ids))
     except Exception as exc:  # noqa: BLE001
         logger.warning("Fehler in Hintergrund-Bereinigung für %s: %s", user_ids, exc)
+
+
+@app.post("/children/{child_id}/edit")
+async def edit_child_route(
+    request: Request,
+    child_id: str,
+    child_name: str = Form(...),
+    child_age: int = Form(...),
+):
+    """Updates a child's display name and age (synced live into eywa-guardian for Gemini calibration)."""
+    family = await get_current_family(request)
+    if not family or not db_pool:
+        return RedirectResponse(url="/login", status_code=303)
+
+    children = await get_family_children(family["id"])
+    target = next((c for c in children if c["id"] == child_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Kind nicht gefunden.")
+
+    clean_name = child_name.strip()[:40]
+    if not clean_name:
+        return RedirectResponse(url=f"/dashboard?child={child_id}&err=child_name", status_code=303)
+    clean_age = max(6, min(18, int(child_age)))
+
+    await db_pool.execute(
+        "UPDATE children SET child_name = $1, child_age = $2 WHERE id = $3 AND family_id = $4",
+        clean_name,
+        clean_age,
+        child_id,
+        family["id"],
+    )
+    if child_id == family["id"]:
+        await db_pool.execute(
+            "UPDATE families SET child_name = $1, child_age = $2 WHERE id = $3",
+            clean_name,
+            clean_age,
+            family["id"],
+        )
+    return RedirectResponse(url=f"/dashboard?child={child_id}&notice=child_updated", status_code=303)
 
 
 @app.post("/children/{child_id}/delete")
