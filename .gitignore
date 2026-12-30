@@ -2,6 +2,7 @@
 k8s/01-secrets.yaml
 k8s/20-synapse-secrets.yaml
 k8s/30-whatsapp-secrets.yaml
+k8s/30-sygnal-secrets.yaml
 *.key
 *.pem
 config.yaml
@@ -19,5 +20,6 @@ node_modules/
 
 # Large local video assets (served from eywa-media PVC, not stored in Git)
 assets/*.mp4
+assets/*.mov
 assets/audio_chunks/
 assets/raw_screencasts/
