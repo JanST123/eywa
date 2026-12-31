@@ -117,3 +117,27 @@ spec:
                 name: element-web
                 port:
                   number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eywa-sygnal-ingress
+  namespace: eywa
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+  labels:
+    app.kubernetes.io/name: sygnal
+    app.kubernetes.io/part-of: eywa
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: push.eywa.chat
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sygnal
+                port:
+                  number: 5000

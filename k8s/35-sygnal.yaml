@@ -1,0 +1,141 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sygnal-config-template
+  namespace: eywa
+  labels:
+    app.kubernetes.io/name: sygnal
+    app.kubernetes.io/part-of: eywa
+data:
+  sygnal.yaml.tmpl: |
+    http:
+      bind_addresses: ['0.0.0.0']
+      port: 5000
+
+    log:
+      setup:
+        version: 1
+        formatters:
+          normal:
+            format: "%(asctime)s [%(process)d] %(levelname)-5s %(name)s %(message)s"
+        handlers:
+          stdout:
+            class: logging.StreamHandler
+            formatter: normal
+        root:
+          handlers: [stdout]
+          level: INFO
+
+    apps:
+      chat.eywa.app:
+        type: apns
+        platform: production
+        keyfile: /config/apns.p8
+        key_id: "__APNS_KEY_ID__"
+        team_id: "__APNS_TEAM_ID__"
+        topic: "chat.eywa.app"
+      chat.eywa.app.dev:
+        type: apns
+        platform: sandbox
+        keyfile: /config/apns.p8
+        key_id: "__APNS_KEY_ID__"
+        team_id: "__APNS_TEAM_ID__"
+        topic: "chat.eywa.app"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sygnal
+  namespace: eywa
+  labels:
+    app.kubernetes.io/name: sygnal
+    app.kubernetes.io/part-of: eywa
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: sygnal
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sygnal
+  namespace: eywa
+  labels:
+    app.kubernetes.io/name: sygnal
+    app.kubernetes.io/part-of: eywa
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sygnal
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sygnal
+        app.kubernetes.io/part-of: eywa
+    spec:
+      initContainers:
+        - name: render-config
+          image: busybox:1.36
+          command:
+            - sh
+            - -ce
+            - |
+              printf '%s' "$APNS_P8_KEY" | base64 -d > /config/apns.p8
+              chmod 600 /config/apns.p8
+              sed \
+                -e "s|__APNS_KEY_ID__|${APNS_KEY_ID}|g" \
+                -e "s|__APNS_TEAM_ID__|${APNS_TEAM_ID}|g" \
+                /templates/sygnal.yaml.tmpl > /config/sygnal.yaml
+              chmod 644 /config/sygnal.yaml
+          envFrom:
+            - secretRef:
+                name: eywa-sygnal-apns
+          volumeMounts:
+            - name: sygnal-templates
+              mountPath: /templates
+              readOnly: true
+            - name: sygnal-config
+              mountPath: /config
+      containers:
+        - name: sygnal
+          image: matrixdotorg/sygnal:v0.17.0
+          env:
+            - name: SYGNAL_CONF
+              value: /config/sygnal.yaml
+          ports:
+            - name: http
+              containerPort: 5000
+          volumeMounts:
+            - name: sygnal-config
+              mountPath: /config
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: sygnal-templates
+          configMap:
+            name: sygnal-config-template
+        - name: sygnal-config
+          emptyDir: {}
